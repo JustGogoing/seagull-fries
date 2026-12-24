@@ -442,10 +442,6 @@ function harbor(){
  nest(run.cart.lane+(5.6-run.cart.lane)*progress,.06,-8,1,0,()=>dog3({phase:run.time*26}))
  nest(5.6,0,-8,.85,-.42,stall3)
  }
- if(run.shot){
- const target=run.shot.target,progress=1-run.shot.time/.29
- ball(powers[run.shot.kind].color,run.left+(target.left+bend(target.distance)-run.left)*progress,3.1-1.4*progress+sin(progress*PI),-target.distance*progress,.145,.221,.145)
- }
  }
  function gull(){
  const beat=sin(run.time*5.54)*.21+sin(run.time*11.08)*.041

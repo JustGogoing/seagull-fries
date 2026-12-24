@@ -39,6 +39,18 @@ function label(str,left,top,size,color=white,stroke,width=6,align='center',face=
 function spark(left,top,size,color=white){
  group(left,top,size/20,0,()=>path('M0 -24Q2 -2 18 0Q2 2 0 24Q-2 2 -18 0Q-2 -2 0 -24',color))
 }
+function birdDropping(left,top,scale,angle,edge=white){
+ group(left,top,scale,angle,()=>{
+ const splat='M-26 -11C-39 -14 -43 -29 -33 -31C-22 -34 -22 -18 -13 -23C-4 -28 -19 -48 -7 -51C6 -55 2 -26 12 -24C21 -22 26 -37 34 -30C43 -22 24 -13 31 -6C37 0 51 -7 51 5C51 17 35 10 31 18C26 28 42 35 33 42C23 50 17 32 7 34C-4 36 0 49 -13 46C-25 43 -13 29 -27 28C-42 27 -52 22 -48 12C-45 3 -30 10 -26 -11Z'
+ path(splat,null,edge,10)
+ path(splat,grad(-10,41,'#ffffff','#f6fbff','#b3d0e3'),ink,5)
+ path('M-23 10C-24 -1 -14 0 -11 -11C-8 -23 8 -19 10 -11C12 -5 24 -6 23 9C22 24 11 19 2 24C-9 29 -24 22 -23 10Z',grad(-17,24,'#414957','#131722','#070911'))
+ oval(-4,-9,6,3.5,'#8994a1',null,0,-.52)
+ oval(-13,2,3,3,white)
+ oval(17,-43,5,7,white,ink,3,.44)
+ oval(-43,-6,5,4,white,ink,3)
+ })
+}
 function chip(left,top,scale,angle){
  group(left,top,scale,angle,()=>{
  path('M-63 -9L-58 -14L60 -12L65 -7L64 11L-61 12Z',gold,'#843817',4)

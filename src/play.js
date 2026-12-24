@@ -34,8 +34,8 @@ function pause(){
 function goHome(){mode='home';keys.clear();drag=null}
 function start(){
  if(!world3D){try{world3D=harbor()}catch(issue){console.error(issue)}}
- run={time:0,distance:0,score:0,combo:0,comboTime:0,food:2,stolen:0,hits:0,items:[],left:0,tilt:0,dive:0,shot:null,notice:'',messageTime:0,loot:0,next:73,stage:0,flash:0,sparks:[],newBest:false,aimX:0,aimY:0,hurt:0,attack:null,swoop:null,spawn:0,
- perfect:0,dodges:0,chain:0,multi:0,damage:0,empty:0,recover:0,boost:0,power:'fries',bursts:[],events:[],earned:[],toast:0,hold:false,sky:random()*tau,heat:0,patrol:0}
+ run={time:0,distance:0,score:0,combo:0,comboTime:0,food:2,stolen:0,hits:0,items:[],left:0,tilt:0,dive:0,shots:[],notice:'',messageTime:0,loot:0,next:73,stage:0,flash:0,sparks:[],newBest:false,aimX:0,aimY:0,hurt:0,attack:null,swoop:null,spawn:0,
+ perfect:0,dodges:0,chain:0,multi:0,damage:0,empty:0,recover:0,cooldown:0,miss:null,boost:0,power:'fries',bursts:[],events:[],earned:[],toast:0,hold:false,sky:random()*tau,heat:0,patrol:0}
  divePointer=null
  mode='run';drag=null;keys.clear()
  addItem(15,0,'fries')
@@ -106,11 +106,21 @@ function gain(points,caption){
 function foodLane(item){
  return item.left+(item.look<0||item.dog?0:item.direction*.9*guests[item.look].scale)
 }
-function findTarget(){
- return run.items.find(item=>item.look>=0&&!item.angry&&item.distance>=6&&item.distance<=23&&abs(item.left-run.left)<1.1)
+const throwRange=15,throwInterval=.3
+function findTarget(distance,left){
+ let nearest=null,bestDistance=1
+ for(const item of run.items){
+ if(item.look<0||item.angry||item.distance<=0)continue
+ const offset=hypot((item.left-left)/1.45,(item.distance-distance)/4.5)
+ if(offset<bestDistance){nearest=item;bestDistance=offset}
+ }
+ return nearest
+}
+function canThrow(){
+ return !run.cooldown&&run.hurt<=.4&&!!(run.food||run.triple)
 }
 function grabTarget(){
- return run.items.find(item=>item.kind&&!item.guarded&&item!==run.shot?.target&&item.distance>.45&&item.distance<=11&&abs(foodLane(item)-run.left)<1.5)
+ return run.items.find(item=>item.kind&&!item.guarded&&item.distance>.45&&item.distance<=11&&abs(foodLane(item)-run.left)<1.5)
 }
 function dive(){
  if(run.swoop||run.recover>0||run.hurt>.4)return
@@ -127,19 +137,18 @@ function endDive(){
  if(run.swoop)run.swoop.release=run.swoop.elapsed
 }
 function fire(){
- if(run.swoop||run.shot||run.hurt>.4||run.cooldown>0||run.recover>0)return
+ if(run.cooldown)return
  if(!run.food&&!run.triple){tell('先抢食物',.48);return}
- const target=findTarget()
- if(!target){run.cooldown=.95;tell('对准游客再投翔',.42);return}
+ if(!canThrow())return
+ const duration=run.triple?.38:.52
  if(run.triple)run.triple--
  else run.food--
- run.shot={target,time:.29,kind:run.power}
+ run.shots.push({left:run.left,distance:throwRange,duration,time:duration,kind:run.power})
  if(touch)run.pulse={action:fire,start:performance.now()}
  haptic('fire')
- run.cooldown=run.triple?.38:1.25;run.power='fries'
+ run.cooldown=throwInterval;run.power='fries'
 }
-function splash(shot){
- const {target,kind}=shot
+function splash(target,kind){
  const power=powers[kind]
  const victims=run.items.filter(item=>item===target||(item.look>=0&&!item.angry&&item.distance>0&&
  hypot((item.left-target.left)*2.2,item.distance-target.distance)<power.radius))
@@ -260,7 +269,8 @@ function update(delta){
  run.left=clamp(run.left+axis*delta*5.65,-5.65,3.75)
  run.tilt+=(axis-run.tilt)*(1-Math.exp(-delta*6))
  run.hurt=max(0,run.hurt-delta);run.loot=max(0,run.loot-delta);run.flash=max(0,run.flash-delta)
- run.recover=max(0,run.recover-delta);run.cooldown=max(0,(run.cooldown||0)-delta)
+ run.recover=max(0,run.recover-delta)
+ run.cooldown=run.cooldown<=delta+1e-9?0:run.cooldown-delta
  run.toast=max(0,run.toast-delta);run.boost=max(0,run.boost-delta)
  run.heat=max(0,run.heat-delta*(run.left< -3.65?1.35:.095))
  advanceCoast(delta)
@@ -278,11 +288,20 @@ function update(delta){
  item.distance-=delta*speed
  if(item.look>=0)walk(item,delta)
  }
- if(run.shot){
- run.shot.time-=delta
- if(run.shot.time<=0){
- splash(run.shot);run.shot=null
+ if(run.miss){
+ run.miss.time-=delta
+ run.miss.distance-=delta*speed
+ if(run.miss.time<=0)run.miss=null
  }
+ for(const shot of run.shots){
+ shot.distance-=delta*speed
+ shot.time-=delta
+ }
+ while(run.shots.length&&run.shots[0].time<=0){
+ const shot=run.shots.shift()
+ const target=findTarget(shot.distance,shot.left)
+ if(target)splash(target,shot.kind)
+ else run.miss={left:shot.left,distance:shot.distance,time:.7}
  }
  for(const item of run.items)if(item.toss)item.toss=max(0,item.toss-delta)
  resolveDive(delta);resolveAttack(delta)
@@ -346,7 +365,7 @@ function backdrop(){
  }})
  }
  const grab=run.recover>0?null:run.swoop?run.swoop.target:grabTarget()
- const target=run.shot?.target||(!run.swoop&&(run.food||run.triple)&&!run.attack&&!run.cooldown&&!run.recover?findTarget():null)
+ const target=canThrow()&&!run.attack&&findTarget(throwRange,run.left)
  for(const item of run.items){
  if(item.distance>48)continue
  const {x,y,size}=place(item.distance,item.left)
@@ -391,16 +410,34 @@ function backdrop(){
  })
  }
  }
- if(target&&(!grab||target===grab||run.shot)){
+ if(target&&(!grab||target===grab)){
  const spot=place(target.distance,target.left)
  const high=spot.y-(target.dog?196:362)*spot.size*guests[target.look].scale
  label(target.dog?(touch?'对小狗投翔':'E 对小狗投翔'):touch?'投翔':'E 投翔',spot.x,high-31,30,white,ink,9)
  path('M'+(spot.x-12)+' '+(high-10)+'l12 12l12 -12',null,ink,7)
  }
- if(run.shot){
- const point=place(run.shot.target.distance,run.shot.target.left)
- const progress=run.shot.time/.29
- oval(800+(point.x-800)*(1-progress),110*progress+(point.y-190*point.size)*(1-progress),15,23,powers[run.shot.kind].color,ink,4)
+ drawThrow((distance,left,height)=>{
+ const point=place(distance,left)
+ return {x:point.x,y:point.y-height*136*point.size}
+ })
+}
+function drawThrow(project){
+ const {miss}=run
+ if(miss){
+ const point=project(max(3,miss.distance),miss.left,1.65)
+ const limit=portrait&&world3D?900:1600
+ group(clamp(point.x,105,limit-105),min(point.y,viewHeight*.68)-95*(.7-miss.time),1,-.12,()=>{
+ ctx.globalAlpha=min(1,miss.time*5)
+ label('MISS!',0,0,portrait?64:54,white,ink,13)
+ })
+ }
+ for(const shot of run.shots){
+ const progress=1-shot.time/shot.duration
+ const arc=sin(progress*PI)
+ const height=2.65-1.33*progress+arc*(chase?2.15:1.28)
+ const point=project(shot.distance*progress,shot.left,height)
+ const size=(portrait?1.22:1)*(.94-.45*progress+.12*arc)
+ birdDropping(point.x,point.y,size,.32*sin(progress*tau),powers[shot.kind].color)
  }
 }
 function beach(noHUD=false){

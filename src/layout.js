@@ -85,16 +85,15 @@ function mobileHud(){
  if(run.time<5)label('左右滑动',154,playY-135,32,white,ink,8)
  for(const [left,caption,action] of [[547,'投翔',fire],[769,'抢食',dive]]){
  const over=region(left-104,playY-116,208,222,action)
- const cooling=action===fire?(run.cooldown>0||!run.food&&!run.triple||run.swoop):run.recover>0
+ const cooling=action===fire?!canThrow():run.recover>0
  oval(left,playY,99,99,ink,white,7)
  oval(left,playY-10,90,88,cooling?'#668299':over?gold:action===fire?blue:red,ink,5)
- label(caption,left,playY-16,53,white,ink,8)
- touchRipple(action,left,playY,102)
+ actionLabel(action,caption,left,playY,102)
  }
 }
 function markers3(){
  const target=run.swoop?.target||(!run.recover&&grabTarget())
- const victim=!run.swoop&&!run.cooldown&&(run.food||run.triple)&&findTarget()
+ const victim=canThrow()&&findTarget(throwRange,run.left)
  for(const item of run.items){
  if(item.distance<1.5||item.distance>23||item.look<0||item.dog)continue
  const point=world3D.project(item.distance,item.left,2.96*guests[item.look].scale)
@@ -140,6 +139,7 @@ function flightView(){
  }
  if(rendered){
  markers3()
+ drawThrow(world3D.project)
  if(!chase){
  const center=viewWidth/2,base=viewHeight-(portrait?135:0)
  path('M'+(center-55)+' '+(base+145)+'Q'+center+' '+(base-322)+' '+(center+55)+' '+(base+145)+'Z',gold,ink,6)

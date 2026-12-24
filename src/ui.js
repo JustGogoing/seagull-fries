@@ -36,6 +36,19 @@ function touchRipple(action,left,top,radius){
  oval(left,top,size,size,null,gold,9)
  ctx.restore()
 }
+function actionLabel(action,caption,left,top,radius){
+ const size=radius*.51
+ if(action===fire){
+ label('投',left-size*.62,top-radius*.14,size,white,ink,8)
+ birdDropping(left+size*.56,top-radius*.14,size/88,.23)
+ if(run.cooldown>0){
+ ctx.beginPath()
+ ctx.arc(left,top,radius-6,-PI/2,tau*(1-run.cooldown/throwInterval)-PI/2)
+ ctx.lineWidth=9;ctx.strokeStyle=gold;ctx.stroke()
+ }
+ }else label(caption,left,top-radius*.14,size,white,ink,8)
+ touchRipple(action,left,top,radius)
+}
 function warning(){
  const attack=run.attack
  const danger=abs(attack.left-run.left)<attackReach(attack)
@@ -103,10 +116,9 @@ function hud(){
  for(const [x,caption,action] of [[1250,'投翔',fire],[1450,'抢食',dive]]){
  const hover=region(x-88,672,176,176,action)
  oval(x,760,83,83,ink,white,6)
- const cooling=action===fire?(run.cooldown>0||!run.food&&!run.triple||run.swoop):run.recover>0
+ const cooling=action===fire?!canThrow():run.recover>0
  oval(x,751,74,71,cooling?'#58758b':hover?'#ffce27':x===1450?red:blue,ink,5)
- label(caption,x,747,42,white,ink,7)
- touchRipple(action,x,760,86)
+ actionLabel(action,caption,x,760,86)
  }
  if(run.time<5)label('左右滑动',281,749,33,white,ink,8)
  }else if(run.time<6){
@@ -125,7 +137,7 @@ function panel(){
  label(title,0,0,86,gold,ink,17)
  })
  if(mode==='help'){
- const rows=touch?[['滑动','左右飞行'],['抢食','长按连抢，绿条时松手'],['投翔','投翔让游客掉食物']]:[['A / D','左右飞行'],['空格','长按连抢，绿条时松手'],['E','投翔让游客掉食物']]
+ const rows=touch?[['滑动','左右飞行'],['抢食','长按连抢，绿条时松手'],['投翔','随时投，命中加分']]:[['A / D','左右飞行'],['空格','长按连抢，绿条时松手'],['E','向前投翔，命中加分']]
  rows.forEach(([key,action],index)=>{
  box(502,262+index*76,144,60,ink,15)
  label(key,574,289+index*76,31,white)
@@ -159,7 +171,10 @@ function pointer(event){
  pointerX=(event.clientX-area.left)*viewWidth/area.width
  pointerY=(event.clientY-area.top)*viewHeight/area.height
 }
+for(const name of ['selectstart','dragstart','contextmenu','dblclick'])document.addEventListener(name,event=>event.preventDefault())
 screenCanvas.addEventListener('pointerdown',event=>{
+ if(event.cancelable)event.preventDefault()
+ if(event.button!==0)return
  pointer(event)
  if(event.pointerType==='touch')touch=true
  const over=underPointer()
@@ -185,6 +200,7 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])screenCanva
 screenCanvas.addEventListener('pointerleave',()=>pointerX=-1)
 window.addEventListener('keydown',event=>{
  const code=event.code
+ if((event.ctrlKey||event.metaKey)&&code==='KeyA'){event.preventDefault();return}
  if(['Space','ArrowLeft','ArrowRight','Enter'].includes(code))event.preventDefault()
  if(event.repeat)return
  keys.add(code)
