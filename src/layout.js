@@ -69,7 +69,8 @@ function mobileHud(){
  }
  if(run.power!=='fries'||run.triple)label(run.power!=='fries'?powers[run.power].label:'连发 ×'+run.triple,738,233,31,gold,ink,8)
  if(run.heat>=1)label('通缉 '+floor(run.heat)+' 星',142,207,31,red,white,7)
- if(run.messageTime>0)label(run.notice,450,viewHeight*.239,compact?36:51,gold,ink,12)
+ if(run.hitNotice)hitBanner(450,compact?236:min(315,viewHeight*.205))
+ else if(run.messageTime>0)label(run.notice,450,viewHeight*.239,compact?36:51,gold,ink,12)
  else if(run.toast>0||run.time<4)label(run.toast>0?run.headline:missions[run.challenge].text,450,viewHeight*.243,37,white,ink,10)
  if(run.attack)group(-350,viewHeight*.33-260,1,0,warning)
  if(run.swoop&&!run.swoop.exit){
@@ -92,12 +93,18 @@ function mobileHud(){
  }
 }
 function markers3(){
+ if(run.rival&&!run.rival.exit){
+ const {distance,left,height}=run.rival
+ const point=world3D.project(distance,left,height+.95)
+ label('抢食对手',point.x,point.y,29,'#90ffde',ink,7)
+ }
  const target=run.swoop?.target||(!run.recover&&grabTarget())
- const victim=canThrow()&&findTarget(throwRange,run.left)
+ const victim=run.aim?.target
  for(const item of run.items){
  if(item.distance<1.5||item.distance>23||item.look<0||item.dog)continue
  const point=world3D.project(item.distance,item.left,2.96*guests[item.look].scale)
- if(item===victim&&!target)label(touch||portrait?'投翔':'E 投翔',point.x,point.y-24,34,white,ink,8)
+ if(item.guarded)label(item===victim&&!run.aim.blocked?'即将收伞':'雨伞防护',point.x,point.y-32,30,white,ink,8)
+ else if(item===victim&&!target)label(touch||portrait?'投翔':'E 投翔',point.x,point.y-24,34,white,ink,8)
  else if(item.angry||guests[item.look].counter)label('!',point.x,point.y,42,red,white,8)
  }
  if(victim?.dog){
@@ -131,7 +138,13 @@ function markers3(){
  group(point.x,point.y,1,0,()=>{ctx.globalAlpha=1-progress;oval(0,0,14+94*progress,14+94*progress,null,burst.color,10)})
  }
 }
+function landingMarks(){
+ const marks=run.shots.map(shot=>({distance:shot.distance,left:shot.left,color:gold}))
+ if(run.aim)marks.push({...run.aim,color:run.aim.blocked?red:run.aim.target?'#37ff95':'#45ecff'})
+ return marks
+}
 function flightView(){
+ run.aim=canThrow()?planThrow():null
  let rendered=false
  if(world3D){
  try{rendered=world3D.frame()}

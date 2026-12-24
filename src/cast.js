@@ -56,7 +56,8 @@ const guests=[
  {hat:'guard',shirt:'#3567b1',skin:'#eaa372',hair:'#323341',scale:1.12,counter:true},
  {hat:'straw',shirt:'#f5a338',skin:'#f7b573',hair:'#8f5338',scale:1.02},
  {hat:'cap',shirt:'#fdba15',skin:'#efb58c',hair:'#413a32',scale:.97},
- {hat:'cap',shirt:'#753388',skin:'#d69770',hair:'#473036',scale:1.08,counter:true}
+ {hat:'cap',shirt:'#753388',skin:'#d69770',hair:'#473036',scale:1.08,counter:true},
+ {hat:'beret',shirt:'#288a75',skin:'#ffbf85',hair:'#482731',scale:1.06,counter:true}
 ]
 function walker(item,left,top,size,held){
  const style=guests[item.look]
@@ -102,7 +103,11 @@ function walker(item,left,top,size,held){
  else path(profile?'M24 -105Q31 -98 38 -105':'M-9 -104Q0 -95 10 -104',null,ink,3)
  if(hat==='guard'&&!upset)oval(profile?26:0,-106,17,6,hair)
  }
- if(hat==='straw'){
+ if(hat==='beret'){
+ oval(-7,-165,54,22,'#ce423b',ink,4,-.15)
+ oval(-17,-187,6,7,ink)
+ for(const side of [-1,1])oval(side*17,-122,15,14,null,ink,4)
+ }else if(hat==='straw'){
  oval(0,-155,62,11,'#ffbf49',ink,4);box(-35,-189,70,33,'#ffdc6a',14,ink,4);box(-35,-168,70,10,red,4)
  }else if(hat==='guard'||hat==='cap'){
  box(-42,-177,84,35,shirt,16,ink,4)

@@ -360,29 +360,65 @@ function harbor(){
  function visitor(item){
  const {shirt,skin,hair,hat}=guests[item.look]
  const upset=item.angry,step=sin(item.phase)
+ const broad=hat==='guard'||item.look===2
+ const skirt=hat==='bow'||hat==='bun'
+ const glasses=hat==='cap'||hat==='swim'||hat==='beret'
+ const holding=item.facing==='side'?0:item.facing==='back'?-item.direction:item.direction
  for(const side of [-1,1]){
  const stride=side*step*.18
  ball(skin,side*.174,.37,stride,.14,.27,.14,.3*step*side)
  ball(ink,side*.174,.143,stride+.061,.168,.104,.221)
  ball(white,side*.174,.08,stride+.061,.165,.045,.209)
- ball(skin,side*(upset?.582:.395),upset?1.59:1.011,-stride,.125,.315,.125,0,0,side*(upset?-.7:.38))
- ball(shirt,side*.326,1.223,0,.174,.197,.18)
+ const carrying=!upset&&(item.kind&&side===holding||side===1&&[4,6,9].includes(item.look)||item.kind&&!holding&&side===1)
+ if(carrying){
+ ball(skin,side*.53,1.135,.09,.28,.124,.13,.1,-side*.55)
+ ball(skin,side*.698,1.176,.218,.146)
+ }else{
+ ball(skin,side*(upset?.638:.412),upset?1.56:1.011,-stride,.125,.315,.125,0,0,side*(upset?-.73:.38))
+ ball(skin,side*(upset?.796:.505),upset?1.764:.785,-stride,.131)
+ }
+ ball(shirt,side*(broad?.414:.34),1.223,0,.184,.195,.178)
  }
  ball(ink,0,.64,0,.41,.27,.334)
- form('flare',shirt,0,1,0,.426,.694,.345,PI)
+ form('flare',shirt,0,1,0,broad?.53:.426,.694,.345,broad?0:PI)
+ if(skirt)form('flare',shirt,0,.692,0,.556,.33,.438,PI)
+ if(hat==='guard'){
+ block(ink,0,1,.33,.047,.67,.044)
+ ball(gold,-.21,1.114,.31,.093,.119,.047)
+ }else if(hat==='swim'){
+ tube(white,0,1.095,0,.368,.075)
+ tube(gold,0,.735,0,.433,.113)
+ }else if(item.look===2||item.look===9){
+ for(const side of [-1,1])block(white,.123*side,1.21,.319,.268,.093,.087,0,0,side*.78)
+ }else if(skirt){
+ for(const side of [-1,1])ball(white,side*.116,1.216,.303,.143,.102,.065)
+ ball(gold,0,1.049,.342,.043)
+ }
  tube(hat==='guard'?ink:white,0,.867,0,.41,.09)
+ nest(0,1.757,0,1,upset?0:.17*sin(item.phase*.34),()=>{
+ nest(0,-1.757,0,1,0,()=>{
  ball(skin,0,1.757,0,.61,.597,.552)
  ball(hair,0,1.94,-.105,.643,.555,.546)
  for(const side of [-1,1]){
  ball(skin,side*.588,1.756,0,.111,.141,.098)
- ball(ink,side*.208,1.774,.524,.054,.101,.036)
+ if(!glasses||upset)ball(hair,side*.311,2.102,.363,.191,.185,.118,0,0,-side*.49)
+ ball(ink,side*.208,1.774,.524,.061,.107,.036)
  ball(white,side*.21,1.814,.55,.019)
  ball('#ff866d',side*.31,1.63,.462,.081,.038,.026)
  if(hat==='bow')ball(hair,side*.55,1.95,-.179,.239)
- if(hat==='cap'||hat==='swim')ball(hat==='cap'?ink:blue,side*.217,1.8,.531,.224,.168,.058)
+ if(glasses&&!upset){
+ form('rim',hat==='swim'?gold:ink,side*.218,1.787,.56,.196,.153,.18)
+ if(hat!=='beret'){
+ ball(hat==='cap'?ink:'#1383b0',side*.218,1.787,.55,.191,.151,.052)
+ block('#a5f9f5',side*.215-.052,1.835,.602,.106,.035,.015,0,0,.84)
+ }
+ }
  if(upset)block(ink,side*.201,1.928,.514,.265,.05,.044,0,0,side*.38)
  }
- ball(upset?'#a33330':ink,0,1.545,.521,upset?.147:.095,upset?.125:.028,.026)
+ if(glasses&&!upset)block(ink,0,1.792,.574,.124,.042,.043)
+ ball(upset?'#a33330':ink,0,1.557,.52,upset?.147:.103,upset?.125:.056,.026)
+ ball(upset?red:white,0,upset?1.495:1.58,.543,upset?.087:.078,upset?.044:.019,.012)
+ if(hat==='guard')for(const side of [-1,1])ball(hair,side*.091,1.639,.556,.129,.05,.039,0,0,-side*.32)
  if(hat==='straw'){
  tube('#ffcd68',0,2.071,0,.906,.086)
  tube('#ffbd47',0,2.274,0,.549,.385)
@@ -391,15 +427,33 @@ function harbor(){
  ball(shirt,0,2.117,0,.661,.424,.602)
  ball(hat==='guard'?ink:shirt,0,2.057,.403,.59,.082,.506)
  ball(gold,0,2.234,.566,.111,.115,.053)
+ }else if(hat==='beret'){
+ ball('#d63331',-.091,2.292,0,.701,.262,.61,0,0,.2)
+ ball(ink,-.131,2.552,0,.074)
  }else if(hat==='bun')ball(hair,0,2.41,-.25,.276)
  else if(hat==='bow'){
  for(const side of [-1,1])ball(shirt,side*.187,2.352,.23,.212,.125,.11,0,0,side*.42)
  ball(gold,0,2.37,.251,.102)
  }
- if(item.look===7||item.facing==='back')form('soft',item.look===7?gold:'#c96a23',0,1,-.35,.58,.59,.31)
- if(item.look===4&&!upset)form('soft',ink,.42,1.48,.59,.257,.45,.086)
  if(item.look===8)for(let spike=0;spike<6;spike++)form('cone',gold,.41*sin(spike*PI/3),2.55,.41*cos(spike*PI/3),.175,.47,.175)
- if(item.guarded)nest(0,1.39,0,.62,0,()=>umbrella3('#ed5964'))
+ })
+ },upset?-.18:0,step*.048)
+ if(item.look===7||item.facing==='back'){
+ form('soft',item.look===7?gold:'#c96a23',0,1,-.35,.68,.69,.31)
+ form('soft',item.look===7?red:'#ffa532',0,.924,-.53,.46,.266,.087)
+ }
+ if(item.look===4&&!upset)form('soft',ink,.69,1.395,.295,.257,.45,.086)
+ if(hat==='beret'&&!upset){
+ form('flare',white,.79,1.392,.286,.192,.461,.192)
+ tube('#935033',.79,1.398,.286,.183,.206)
+ tube(ink,.79,1.633,.286,.214,.076)
+ ball(white,.79,1.398,.47,.069,.081,.027)
+ }
+ if(item.guarded)nest(.67,1.176,.218,.81,0,()=>umbrella3('#ed4364'),0,.241)
+ else if(item.look===6&&!upset){
+ tube(ink,.72,1.45,.246,.045,.94)
+ form('cone','#ed4364',.72,1.7,.246,.16,.85,.16)
+ }
  if(item.freeze>0)for(let index=0;index<5;index++)form('cone','#63eaff',sin(index)*.65,.4,cos(index)*.65,.23,1.2,.23)
  }
  function dog3(item){
@@ -416,6 +470,15 @@ function harbor(){
  ball(fur,-.73,.867,0,.129,.343,.133,0,0,.56)
  }
  function actors(){
+ for(const mark of landingMarks()){
+ const lateral=mark.left+bend(mark.distance)
+ form('rim',ink,lateral,.048,-mark.distance,impactWidth,.1+impactDepth,.31,PI/2)
+ form('rim',mark.color,lateral,.11,-mark.distance,impactWidth,impactDepth,.34,PI/2)
+ for(const side of [-1,1]){
+ block(white,lateral+impactWidth*side,.139,-mark.distance,.52,.055,.15)
+ block(white,lateral,.139,-mark.distance+impactDepth*side,.15,.055,.52)
+ }
+ }
  for(const item of run.items){
  const distance=item.distance
  if(distance>48||distance<-.15||(!item.kind&&item.look<0))continue
@@ -442,6 +505,28 @@ function harbor(){
  nest(run.cart.lane+(5.6-run.cart.lane)*progress,.06,-8,1,0,()=>dog3({phase:run.time*26}))
  nest(5.6,0,-8,.85,-.42,stall3)
  }
+ }
+ function rivalGull(rival){
+ const {distance,height,side,carrying}=rival
+ const lateral=rival.left+bend(distance)
+ shade(lateral,-distance,.82,.31)
+ nest(lateral,height,-distance,.73,side*(rival.exit?.72:.29),()=>{
+ ball(white,0,0,0,.412,.374,.747)
+ ball(white,0,.331,-.47,.412)
+ tube('#1cd1b0',0,.16,-.385,.449,.2)
+ ball('#ffab18',0,.212,-.892,.171,.097,.26)
+ for(const wingSide of [-1,1]){
+ ball(ink,wingSide*.372,.393,-.591,.057)
+ ball(white,wingSide*.17,.07,.765,.235,.066,.55,0,wingSide*.34)
+ nest(wingSide*.266,.08,0,1,0,()=>{
+ ball('#d5eafa',wingSide*.72,.132,0,.94,.139,.39,0,0,wingSide*.12)
+ for(let index=0;index<6;index++){
+ ball(index>=4?ink:white,wingSide*(1.2+.169*index),.24,.08+index*.04,.206,.085,.441-index*.027,0,-wingSide*.48)
+ }
+ },0,wingSide*(.15+.38*sin(run.time*11)))
+ }
+ if(carrying)nest(0,-.22,-1.07,.72,0,()=>meal3('fries'))
+ },rival.exit?.39:-.21,side*.15)
  }
  function gull(){
  const beat=sin(run.time*5.54)*.21+sin(run.time*11.08)*.041
@@ -497,6 +582,7 @@ function harbor(){
  for(const stroke of Object.values(strokes))stroke.count=0
  outlining=true
  actors()
+ if(run.rival)rivalGull(run.rival)
  if(chase)gull()
  outlining=false
  for(const stroke of Object.values(strokes))stroke.instanceMatrix.needsUpdate=true

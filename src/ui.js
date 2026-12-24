@@ -57,7 +57,7 @@ function warning(){
  const offset=(attack.left-run.left)*130
  group(800,260,1,0,()=>{
  box(-163,-33,326,66,warningColor,26,ink,5)
- label(danger?attack.net?'捕鸟网！快横移':attack.patrol?'水枪！左右移动':'躲拖鞋！左右移动':'已避开，保持距离',0,-6,30,white,ink,4)
+ label(danger?attack.net?'捕鸟网！快横移':attack.patrol?'水枪！左右移动':attack.coffee?'躲咖啡！左右移动':'躲拖鞋！左右移动':'已避开，保持距离',0,-6,30,white,ink,4)
  box(-123,16,246,7,ink,4)
  box(-123,16,246*attack.time/1.48,7,gold,4)
  })
@@ -73,10 +73,29 @@ function warning(){
  if(attack.patrol){waterJet(progress,offset);return}
  const px=800+offset+(attack.from-attack.left)*110*(1-progress)
  const py=310+progress**2*360
+ if(attack.coffee){
+ group(px,py+110,.48+progress,-.42,()=>{
+ for(let index=0;index<9;index++){
+ const spread=sin(index*3.7)*index*10
+ oval(spread,20-index*19,17-index,27-index,'#91451f',ink,4,spread*.006)
+ oval(spread-5,14-index*19,4,7,'#ffd398')
+ }
+ })
+ return
+ }
  group(px,py,.52+progress,progress*14,()=>{
  box(-20,-46,40,90,'#ff5931',20,ink,5)
  path('M-17 0L0 -25L17 0',null,white,8)
  oval(0,23,10,14,'#df3a28')
+ })
+}
+function hitBanner(left,top){
+ const {text,time}=run.hitNotice
+ const size=min(78,(portrait?720:870)/text.length)
+ group(left,top,1+.13*sin(PI*clamp((.78-time)/.2,0,1)),-.035,()=>{
+ ctx.globalAlpha=min(1,time*6)
+ label(text,0,5,size,'#ff8241',ink,18)
+ label(text,0,-2,size,'#ffe452',ink,10)
  })
 }
 function hud(){
@@ -111,7 +130,8 @@ function hud(){
  routeUI()
  indicators()
  if(run.attack)warning()
- if(run.messageTime>0)group(800,run.attack?176:205,1+run.flash*.38,-.055,()=>label(run.notice,0,0,52,gold,ink,13))
+ if(run.hitNotice)hitBanner(800,run.attack?170:181)
+ else if(run.messageTime>0)group(800,run.attack?176:205,1+run.flash*.38,-.055,()=>label(run.notice,0,0,52,gold,ink,13))
  if(touch){
  for(const [x,caption,action] of [[1250,'投翔',fire],[1450,'抢食',dive]]){
  const hover=region(x-88,672,176,176,action)
@@ -137,7 +157,7 @@ function panel(){
  label(title,0,0,86,gold,ink,17)
  })
  if(mode==='help'){
- const rows=touch?[['滑动','左右飞行'],['抢食','长按连抢，绿条时松手'],['投翔','随时投，命中加分']]:[['A / D','左右飞行'],['空格','长按连抢，绿条时松手'],['E','向前投翔，命中加分']]
+ const rows=touch?[['滑动','左右飞行'],['抢食','长按连抢，绿条时松手'],['投翔','绿圈可打，红圈有伞']]:[['A / D','左右飞行'],['空格','长按连抢，绿条时松手'],['E','绿圈投翔，红圈有伞']]
  rows.forEach(([key,action],index)=>{
  box(502,262+index*76,144,60,ink,15)
  label(key,574,289+index*76,31,white)

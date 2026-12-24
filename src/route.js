@@ -21,7 +21,7 @@ function scatterCart(dog){
 }
 function ricochet(attack){
  if(attack.patrol)return false
- const victim=run.items.find(item=>item.look>=0&&!item.angry&&item.kind&&item.distance>4&&item.distance<23&&abs(item.left-attack.left)<1.95)
+ const victim=run.items.find(item=>item.look>=0&&!item.angry&&!item.guarded&&item.kind&&item.distance>4&&item.distance<23&&abs(item.left-attack.left)<1.95)
  if(!victim)return false
  victim.angry=true;run.chaos++
  addItem(max(10,victim.distance+2),victim.left,victim.kind).bonus=true
@@ -29,6 +29,40 @@ function ricochet(attack){
  run.bursts.push({item:victim,color:gold,life:.5})
  gain(95,'借刀抢食')
  return true
+}
+function raceForFries(delta){
+ if(run.time<60)return
+ if(!run.rival&&run.time>=(run.nextRace||60)&&run.time<88){
+ const side=run.nextRace?-run.raceSide:1
+ const target=run.items.find(item=>item.kind==='fries'&&item.distance>=16&&item.distance<=26&&!item.guarded)
+   ||addItem(21,clamp(run.left+side*.95,-2.6,2.6),'fries')
+ run.raceSide=side
+ run.rival={target,side,start:target.distance}
+ run.nextRace=run.time+6.5
+ tell('海鸥来抢薯条了！',.85)
+ }
+ const rival=run.rival
+ if(!rival)return
+ const {target,side}=rival
+ if(rival.exit){
+ rival.exit-=delta
+ rival.left-=side*delta*6
+ rival.height+=delta*4.5
+ rival.distance+=delta*6
+ if(rival.exit<=0)run.rival=null
+ return
+ }
+ if(target.kind!=='fries'||target.guarded){rival.exit=1;return}
+ const progress=clamp((rival.start-target.distance)/(rival.start-3.1),0,1)
+ rival.left=foodLane(target)+side*(.12+4*(1-progress))
+ rival.height=1.36+3.3*(1-progress**2)
+ rival.distance=target.distance-.7-2*(1-progress)
+ if(progress>=1){
+ target.kind=null
+ if(target.look>=0)target.angry=true
+ rival.exit=1;rival.carrying=true
+ tell('薯条被抢走了',.7)
+ }
 }
 function advanceCoast(delta){
  const area=run.time<17?0:run.time<36?1:run.time<55?2:run.time<75?3:4
@@ -68,6 +102,11 @@ function actorProp(item,left,top,size){
  if(item.look===6){
  if(item.guarded)parasol(30,-31,1.26,'#f54562')
  else{path('M-36 -62L-66 -202',null,ink,6);path('M-66 -211L-76 -97L-33 -105Z','#f25c87',ink,4)}
+ }else if(item.look===9){
+ path('M44 -103H78L73 -66H49Z',white,ink,4)
+ box(42,-108,38,8,ink,3)
+ box(46,-94,30,17,'#a85a2d',2)
+ oval(61,-86,6,6,white)
  }else if(item.look===7){
  box(-66,-108,50,55,gold,6,ink,4);box(-59,-88,36,9,red)
  box(-53,-220,105,37,gold,18,ink,4)
@@ -160,7 +199,7 @@ function scenicObjects(objects){
 }
 function routeUI(){
  const mission=missions[run.challenge]
- if(run.time<4||run.missionDone&&run.time<6){
+ if(!run.hitNotice&&(run.time<4||run.missionDone&&run.time<6)){
  label(mission.text,800,150,30,white,ink,8)
  }
  if(run.left< -3.55||run.left>2.55){
@@ -168,5 +207,5 @@ function routeUI(){
  label(sea?'海面 · 降星':'摊位 · 高分',184,594,29,white,ink,7)
  }
  if(run.triple)label('连发 ×'+run.triple,1314,206,26,gold,ink,7)
- if(run.time>85&&run.messageTime<=0)label(Math.ceil(90-run.time)+' 秒冲刺',800,205,43,gold,ink,9)
+ if(run.time>85&&run.messageTime<=0&&!run.hitNotice)label(Math.ceil(90-run.time)+' 秒冲刺',800,205,43,gold,ink,9)
 }
