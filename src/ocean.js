@@ -182,7 +182,7 @@ function harbor(){
  camera.position.set(run.left-run.tilt*.49,height,offset)
  camera.rotation.set(chase?-(portrait?.30:.245)+.025*run.dive:-.285-.07*run.dive,-run.tilt*.042,-run.tilt*.061,'YXZ')
  camera.updateMatrixWorld()
- const night=clamp((run.time-65)/12,0,1)
+ const night=clamp((run.time-sunsetStart)/8,0,1)
  uniforms.clock.value=run.time;uniforms.scroll.value=run.distance
  uniforms.angle.value=.0806*cos(run.distance*.052)
  uniforms.sunset.value=night

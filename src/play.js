@@ -1,3 +1,7 @@
+const roundSeconds=60
+const doubleStart=roundSeconds-15
+const sunsetStart=doubleStart-8
+function secondsLeft(){return Math.ceil(roundSeconds-run.time)}
 let run,synth,drag,divePointer
 const keys=new Set()
 let chase=true
@@ -32,17 +36,29 @@ function pause(){
  else if(mode==='pause')mode='run'
 }
 function goHome(){mode='home';keys.clear();drag=null}
-function start(){
+let learned=false
+try{learned=localStorage.gullLesson==='done'}catch{}
+function finishLesson(){
+ if(!run?.lesson||mode!=='run')return
+ learned=true
+ try{localStorage.gullLesson='done'}catch{}
+ start(false)
+}
+function start(practice=!learned){
  if(!world3D){try{world3D=harbor()}catch(issue){console.error(issue)}}
  run={time:0,distance:0,score:0,combo:0,comboTime:0,food:2,stolen:0,hits:0,items:[],left:0,tilt:0,dive:0,shots:[],notice:'',messageTime:0,loot:0,next:73,stage:0,flash:0,sparks:[],newBest:false,aimX:0,aimY:0,hurt:0,attack:null,swoop:null,spawn:0,
  perfect:0,dodges:0,chain:0,multi:0,damage:0,empty:0,recover:0,cooldown:0,miss:null,boost:0,power:'fries',bursts:[],events:[],earned:[],toast:0,hold:false,sky:random()*tau,heat:0,patrol:0}
  divePointer=null
  mode='run';drag=null;keys.clear()
+ prepareCoast()
+ if(practice){
+ run.lesson={step:1,elapsed:0}
+ }else{
  addItem(15,0,'fries')
  addItem(20,-.32,'fries')
- prepareCoast()
  addItem(36,-2.15,'cream',1,'side',1)
  addItem(57,1.8,'burger',2,'front',-1)
+ }
  run.next=76
  sound([392,523,659,784])
 }
@@ -53,10 +69,10 @@ function addItem(distance,left,kind,look=-1,facing='side',direction=1){
 }
 function spawnWave(){
  const index=run.spawn++
- const gap=run.time>=75?16:19
+ const gap=run.time>=doubleStart?16:19
  const distance=run.next
  run.next+=gap+random()*3
- if(run.time>=81||run.events.some(event=>!event.active&&event.time-run.time>0&&abs(distance-(event.time-run.time)*10-32)<13))return
+ if(run.time>=roundSeconds-9||run.events.some(event=>!event.active&&event.time-run.time>0&&abs(distance-(event.time-run.time)*10-32)<13))return
  if(index%9===2){
  const lane=index%2===0?-1.75:1.65
  for(let count=0;count<3;count++)addItem(distance+count*4.5,lane+count*.16,'fries')
@@ -94,7 +110,7 @@ function walk(item,delta){
 function tell(text,seconds=.8){run.notice=text;run.messageTime=seconds}
 function gain(points,caption){
  run.combo=min(3,run.combo+1);run.comboTime=3.4
- const value=points*run.combo*(run.time>=75||run.boost>0?2:1)
+ const value=points*run.combo*(run.time>=doubleStart||run.boost>0?2:1)
  const previous=grade(run.score)
  run.score+=value
  run.heat=min(5,run.heat+.38)
@@ -107,7 +123,7 @@ function foodLane(item){
  return item.left+(item.look<0||item.dog?0:item.direction*.9*guests[item.look].scale)
 }
 const throwRange=15,throwInterval=.3,impactWidth=1.55,impactDepth=2.15
-function flightSpeed(){return (run.time>=75?11.5:9.5)+run.dive*1.8}
+function flightSpeed(){return run.lesson?0:(run.time>=doubleStart?11.5:9.5)+run.dive*1.8}
 function planThrow(){
  let target=null,priority=Infinity
  for(const item of run.items){
@@ -138,12 +154,14 @@ function findTarget(distance,left){
  return nearest
 }
 function canThrow(){
+ if(run.lesson&&(run.lesson.step!==3||run.shots.length))return false
  return !run.cooldown&&run.hurt<=.4&&!!(run.food||run.triple)
 }
 function grabTarget(){
  return run.items.find(item=>item.kind&&!item.guarded&&item.distance>.45&&item.distance<=11&&abs(foodLane(item)-run.left)<1.5)
 }
 function dive(){
+ if(run.lesson&&(run.lesson.step!==2||run.stolen))return
  if(run.swoop||run.recover>0||run.hurt>.4)return
  run.hold=true
  if(touch)run.pulse={action:dive,start:performance.now()}
@@ -257,7 +275,7 @@ function resolveDive(delta){
  if(!tap&&!exhausted&&flight.elapsed-flight.lastHit<=.34){
  run.perfect++
  haptic('perfect')
- const reward=80*(run.time>=75||run.boost>0?2:1)
+ const reward=80*(run.time>=doubleStart||run.boost>0?2:1)
  const previous=grade(run.score);run.score+=reward
  if(grade(run.score)>previous)announce('晋级  '+ranks[grade(run.score)].name)
  run.flash=.25
@@ -281,21 +299,40 @@ function resolveAttack(delta){
  }else{run.dodges++;haptic('dodge');if(!ricochet(attack))gain(25,'闪避');sound([520,800])}
  run.attack=null
 }
+function advanceLesson(delta){
+ const lesson=run.lesson
+ lesson.elapsed+=delta
+ if(lesson.step===1&&abs(run.left)>=.65){
+ lesson.step=2
+ drag=null
+ addItem(6.6,run.left,'fries')
+ }else if(lesson.step===2&&run.stolen&&!run.swoop){
+ lesson.step=3
+ addItem(12,run.left,'melon',0,'front').pace=0
+ }else if(lesson.step===3&&run.hits){
+ lesson.step=4
+ lesson.elapsed=0
+ }else if(lesson.step===4&&lesson.elapsed>=1.65)finishLesson()
+}
 function update(delta){
  const speed=flightSpeed()
  if(run.hitNotice&&(run.hitNotice.time-=delta)<=0)run.hitNotice=null
+ if(!run.lesson){
  run.time+=delta
- if(run.time>=90){
- run.time=90;finishRecords();mode='end';drag=null;keys.clear()
+ if(abs(run.time-round(run.time))<1e-9)run.time=round(run.time)
+ }
+ if(run.time>=roundSeconds){
+ run.time=roundSeconds;finishRecords();mode='end';drag=null;keys.clear()
  run.newBest=run.score>best;best=max(run.score,best)
  if(run.newBest)haptic('record')
  try{localStorage.gullRecord=best}catch{}
  sound([523,659,784,1047],.14);return
  }
- if(run.time>=75&&run.stage<2){run.stage=2;tell('落日双倍！',1.4);sound([523,784,1047])}
- else if(run.time>=30&&run.stage<1){run.stage=1;addItem(28,1.05,'gold')}
+ if(run.time>=doubleStart&&run.stage<2){run.stage=2;tell('落日双倍！',1.4);sound([523,784,1047])}
+ else if(run.time>=roundSeconds/3&&run.stage<1){run.stage=1;addItem(28,1.05,'gold')}
  const move=Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'))
- const axis=drag?clamp((drag.goal-run.left)*2,-1,1):move
+ let axis=drag?clamp((drag.goal-run.left)*2,-1,1):move
+ if(run.lesson)axis=run.lesson.step===1?run.lesson.turn||axis:0
  run.left=clamp(run.left+axis*delta*5.65,-5.65,3.75)
  run.tilt+=(axis-run.tilt)*(1-Math.exp(-delta*6))
  run.hurt=max(0,run.hurt-delta);run.loot=max(0,run.loot-delta);run.flash=max(0,run.flash-delta)
@@ -303,7 +340,7 @@ function update(delta){
  run.cooldown=run.cooldown<=delta+1e-9?0:run.cooldown-delta
  run.toast=max(0,run.toast-delta);run.boost=max(0,run.boost-delta)
  run.heat=max(0,run.heat-delta*(run.left< -3.65?1.35:.095))
- advanceCoast(delta)
+ if(!run.lesson)advanceCoast(delta)
  run.patrol-=delta
  if(run.heat>=3&&!run.attack&&run.patrol<=0&&run.time>12){
  run.attack={left:run.left,time:1.48,from:3.5,patrol:true,net:run.heat>=4.3}
@@ -340,6 +377,7 @@ function update(delta){
  raceForFries(delta)
  run.items=run.items.filter(item=>item.distance>-2.5).sort((first,second)=>first.distance-second.distance)
  run.sparks=run.sparks.filter(part=>(part.life-=delta)>0)
+ if(run.lesson)advanceLesson(delta)
 }
 function depth(distance){return chase?10/(11+distance):8/(8+distance)}
 function place(distance,lateral){
@@ -451,7 +489,7 @@ function backdrop(){
  const bracket='M-100 -52V-94H-56M100 -52V-94H56M-100 52V94H-56M100 52V94H56'
  path(bracket,null,ink,16);path(bracket,null,gold,9)
  })
- if(!run.swoop&&!run.attack){
+ if(!run.lesson&&!run.swoop&&!run.attack){
  const sign=spot.x>812?-1:1
  const caption=snacks[grab.kind]
  group(spot.x+sign*(radius+131),min(551,spot.y),1,-.045,()=>{
@@ -501,8 +539,8 @@ function beach(noHUD=false){
  backdrop()
  drawSplashes()
  })
- if(run.time>65){
- ctx.save();ctx.globalAlpha=min(1,(run.time-65)/10)
+ if(run.time>sunsetStart){
+ ctx.save();ctx.globalAlpha=min(1,(run.time-sunsetStart)/8)
  box(0,0,1600,900,grad(0,900,'#ff60669c','#ff953661','#ff805538'));ctx.restore()
  }
  if(chase)chaseBird(drop)

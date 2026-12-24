@@ -49,6 +49,7 @@ function uprightHome(now){
  label('最高分  '+String(best).padStart(5,'0'),450,viewHeight*.936,tall?45:34,white,ink,10)
 }
 function mobileHud(){
+ if(run.lesson){lessonHud();return}
  const compact=viewHeight<1280
  const playY=viewHeight-147
  box(22,33,277,83,ink,32,white,5)
@@ -56,8 +57,8 @@ function mobileHud(){
  label(String(run.score).padStart(5,'0'),181,67,52,white)
  label(ranks[grade(run.score)].name+(run.combo>1?' ×'+run.combo:''),151,150,32,gold,ink,8)
  box(357,30,161,93,ink,41,white,5)
- label(String(Math.ceil(90-run.time)).padStart(2,'0'),438,69,57,run.time>=75?gold:white)
- if(run.boost>0||run.time>=75)label('×2',439,158,34,gold,ink,8)
+ label(String(secondsLeft()).padStart(2,'0'),438,69,57,run.time>=doubleStart?gold:white)
+ if(run.boost>0||run.time>=doubleStart)label('×2',439,158,34,gold,ink,8)
  circleButton(831,74,pause,'pause')
  const hoverCam=region(572,24,202,95,switchCamera)
  box(579,34,187,80,hoverCam?blue:ink,34,white,5)
@@ -79,11 +80,14 @@ function mobileHud(){
  box(285,playY-103,330,22,ink,12)
  box(290,playY-98,320*max(0,1-run.swoop.elapsed/1.85),12,color,6)
  }
+ portraitControls(playY)
+}
+function portraitControls(playY){
  const pad=drag?clamp(drag.origin,112,315):154
  oval(pad,playY,98,98,'#0b355785',white,5)
  oval(pad+(drag?clamp((drag.goal-drag.initial)*11,-55,55):0),playY,43,43,'#ffffffac',ink,4)
  path('M'+(pad-56)+' '+(playY-11)+'l-14 11l14 11M'+(pad+56)+' '+(playY-11)+'l14 11l-14 11',null,white,7)
- if(run.time<5)label('左右滑动',154,playY-135,32,white,ink,8)
+ if(!run.lesson&&run.time<5)label('左右滑动',154,playY-135,32,white,ink,8)
  for(const [left,caption,action] of [[547,'投翔',fire],[769,'抢食',dive]]){
  const over=region(left-104,playY-116,208,222,action)
  const cooling=action===fire?!canThrow():run.recover>0
@@ -121,7 +125,7 @@ function markers3(){
  path(corner,null,ink,13);path(corner,null,gold,7)
  }
  })
- if(!run.swoop&&!run.attack){
+ if(!run.lesson&&!run.swoop&&!run.attack){
  const side=point.x>viewWidth/2?-1:1
  const left=clamp(point.x+side*(radius+129),112,viewWidth-112)
  group(left,clamp(point.y,viewHeight*.37,viewHeight*.66),1,-.04,()=>{

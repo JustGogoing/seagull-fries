@@ -98,7 +98,73 @@ function hitBanner(left,top){
  label(text,0,-2,size,'#ffe452',ink,10)
  })
 }
+const gentleMotion=matchMedia('(prefers-reduced-motion: reduce)')
+function lessonHud(){
+ const {step,elapsed}=run.lesson
+ const mobile=portrait||touch
+ const pulse=gentleMotion.matches?0:sin(elapsed*5)
+ const center=viewWidth/2
+ const top=portrait?clamp(viewHeight*.16,166,310):113
+ const complete=step===4
+ const releasing=step===2&&run.stolen>0
+ let title,tip
+ if(step===1){
+ title=mobile?'左右滑动，试着转向':'按 A 或 D，试着转向'
+ tip='对准前方的食物，抢得越多分越高'
+ }else if(step===2){
+ title=releasing?(run.hold?'抢到了，松手拉升！':'薯条到手！'):mobile?'按住「抢食」':'按住空格键抢食'
+ tip=releasing?'抢食也能补充投翔次数':'看到黄框就按住，绿条亮起时松手'
+ }else if(step===3){
+ title=mobile?'瞄准绿圈，点「投翔」':'瞄准绿圈，按 E 投翔'
+ tip='命中能让游客掉食物，红圈会被伞挡住'
+ }else{
+ title='命中！准备起飞'
+ tip='正式开局，'+roundSeconds+' 秒内尽量多抢食物'
+ }
+ if(portrait)portraitControls(viewHeight-147)
+ else if(touch)wideControls()
+ circleButton(portrait?831:1522,74,pause,'pause')
+ const skipLeft=portrait?32:62
+ const hover=region(skipLeft-10,18,213,102,finishLesson)
+ box(skipLeft,36,193,67,hover?blue:ink,33,white,4)
+ label(complete?'立即开局':mobile?'跳过练习':'回车跳过',skipLeft+96,67,33,white)
+ group(center,top,portrait?1:.94,0,()=>{
+ box(-374,-69,748,159,ink,37,white,6)
+ box(-371,-67,742,61,'#20527d',33)
+ box(-349,-47,104,110,complete||releasing?'#64faca':gold,27,ink,5)
+ if(complete)path('M-328 3L-308 25L-269 -14',null,ink,13)
+ else label(step+' / 3',-297,5,40,ink)
+ label(title,61,-18,43,complete||releasing?'#64faca':white,ink,7)
+ label(tip,61,40,30,'#fff1ae')
+ for(let index=0;index<3;index++)box(-202+index*138,75,128,10,index<step?gold:'#4c7496',5)
+ })
+ if(complete)return
+ const controlY=portrait?viewHeight-147:760
+ if(mobile){
+ const controlX=step===1?(portrait?154:240):step===2?(portrait?769:1450):(portrait?547:1250)
+ if(step===1&&!portrait){
+ oval(controlX,controlY,110,71,'#143553aa',white,5)
+ path('M176 760H304M199 738L176 760L199 782M281 738L304 760L281 782',null,white,8)
+ oval(controlX+pulse*52,controlY,24,24,gold,ink,4)
+ }else{
+ const radius=(portrait?111:98)+pulse*5
+ oval(controlX,controlY,radius,radius,null,releasing?'#64faca':gold,9)
+ }
+ const arrowTop=controlY-156+pulse*6
+ group(controlX,arrowTop,.85,0,()=>path('M-15 -27H15V-4H35L0 32L-35 -4H-15Z',gold,ink,6))
+ }else{
+ const key=step===1?'A   /   D':step===2?'空格':'E'
+ box(685,731,230,92,ink,26,white,5)
+ label(key,800,774,51,gold)
+ }
+ if(releasing&&run.hold){
+ const barY=portrait?viewHeight-303:681
+ box(center-152,barY,304,25,ink,12)
+ box(center-147,barY+5,294*max(0,1-run.swoop.elapsed/1.85),15,'#64faca',8)
+ }
+}
 function hud(){
+ if(run.lesson){lessonHud();return}
  group(55,53,1,-.034,()=>{
  box(8,-12,265,94,ink,27,white,5)
  box(15,-4,252,37,'#1d4c74',18)
@@ -110,11 +176,11 @@ function hud(){
  })
  group(798,70,1,0,()=>{
  box(-97,-39,194,85,ink,42,white,5)
- box(-81,29,162,9,'#406184',5);box(-81,29,162*(90-run.time)/90,9,run.time>=75?red:gold,4)
+ box(-81,29,162,9,'#406184',5);box(-81,29,162*(roundSeconds-run.time)/roundSeconds,9,run.time>=doubleStart?red:gold,4)
  oval(-52,-4,25,25,gold);oval(-52,-4,17,17,white)
  path('M-52 -15V-4L-42 2',null,ink,5);box(-61,-36,18,7,gold,2)
- label(String(Math.ceil(90-run.time)).padStart(2,'0'),20,-12,56,run.time<75?white:gold)
- if(run.time>=75||run.boost>0)label('×2',146,0,39,gold,ink,9)
+ label(String(secondsLeft()).padStart(2,'0'),20,-12,56,run.time<doubleStart?white:gold)
+ if(run.time>=doubleStart||run.boost>0)label('×2',146,0,39,gold,ink,9)
  })
  group(1250,66,1,0,()=>{
  box(-29,-26,200,66,'#112e50de',32,white,4)
@@ -133,16 +199,19 @@ function hud(){
  if(run.hitNotice)hitBanner(800,run.attack?170:181)
  else if(run.messageTime>0)group(800,run.attack?176:205,1+run.flash*.38,-.055,()=>label(run.notice,0,0,52,gold,ink,13))
  if(touch){
+ wideControls()
+ if(run.time<5)label('左右滑动',281,749,33,white,ink,8)
+ }else if(run.time<6){
+ label('A / D  左右飞行',190,695,29,white,ink,8)
+ }
+}
+function wideControls(){
  for(const [x,caption,action] of [[1250,'投翔',fire],[1450,'抢食',dive]]){
  const hover=region(x-88,672,176,176,action)
  oval(x,760,83,83,ink,white,6)
  const cooling=action===fire?!canThrow():run.recover>0
  oval(x,751,74,71,cooling?'#58758b':hover?'#ffce27':x===1450?red:blue,ink,5)
  actionLabel(action,caption,x,760,86)
- }
- if(run.time<5)label('左右滑动',281,749,33,white,ink,8)
- }else if(run.time<6){
- label('A / D  左右飞行',190,695,29,white,ink,8)
  }
 }
 function panel(){
@@ -163,10 +232,16 @@ function panel(){
  label(key,574,289+index*76,31,white)
  label(action,684,289+index*76,32,ink,null,0,'left')
  })
- label(touch?'点右上角视角按钮切换镜头':'按 C 切换镜头，红色叹号会反击',800,535,30,blue)
+ const over=region(480,477,317,88,()=>start(true))
+ box(497,491,284,63,over?blue:ink,31)
+ label('新手练习  ›',638,521,34,white)
+ label(touch?'右上角切换视角':'按 C 切换视角',951,521,29,blue)
+ }else if(run.lesson){
+ label('新手练习',800,343,55,ink)
+ label('正式开局后开始计时',800,444,34,blue)
  }else{
  const settings=touch&&canBuzz
- label('还剩 '+Math.ceil(90-run.time)+' 秒',800,settings?278:322,54,ink)
+ label('还剩 '+secondsLeft()+' 秒',800,settings?278:322,54,ink)
  label((run.missionDone?'已完成':'本局挑战'),800,settings?350:413,32,blue)
  label(missions[run.challenge].text,800,settings?410:492,35,ink)
  if(settings){
@@ -210,7 +285,10 @@ screenCanvas.addEventListener('pointerdown',event=>{
 })
 screenCanvas.addEventListener('pointermove',event=>{
  pointer(event)
- if(drag&&drag.id===event.pointerId)drag.goal=clamp(drag.initial+(pointerX-drag.origin)/(portrait?42:66),-5.65,3.75)
+ if(drag&&drag.id===event.pointerId){
+ drag.goal=clamp(drag.initial+(pointerX-drag.origin)/(portrait?42:66),-5.65,3.75)
+ if(run.lesson?.step===1&&abs(drag.goal-drag.initial)>.7)run.lesson.turn=Math.sign(drag.goal-drag.initial)
+ }
 })
 for(const name of ['pointerup','pointercancel','lostpointercapture'])screenCanvas.addEventListener(name,event=>{
  if(divePointer===event.pointerId)endDive()
@@ -233,6 +311,11 @@ window.addEventListener('keydown',event=>{
  return
  }
  if(mode==='run'){
+ if(run.lesson&&code==='Enter'){finishLesson();return}
+ if(run.lesson?.step===1){
+ if(code==='KeyA'||code==='ArrowLeft')run.lesson.turn=-1
+ if(code==='KeyD'||code==='ArrowRight')run.lesson.turn=1
+ }
  if(code==='Space')dive()
  if(['KeyE','ShiftRight','ShiftLeft'].includes(code))fire()
  }else if(code==='Enter'||(code==='Space'&&mode!=='end')){

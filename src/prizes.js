@@ -74,7 +74,7 @@ function saveCard(){
  label(rank.line,500,805,36,'#95432a')
  const details=['抢走食物 '+run.stolen+' 份','投翔命中 '+run.hits+' 次','躲避追捕 '+run.dodges+' 次','连锁恶作剧 '+run.chaos+' 次']
  details.forEach((text,index)=>label(text,277+index%2*435,907+floor(index/2)*84,39,ink))
- label(costumes[run.outfit][0]+'  /  '+(run.missionDone?'完成本局挑战':'海滨飞行 90 秒'),500,1110,34,blue)
+ label(costumes[run.outfit][0]+'  /  '+(run.missionDone?'完成本局挑战':'海滨飞行 '+roundSeconds+' 秒'),500,1110,34,blue)
  box(0,0,1000,1260,texture)
  })
  const anchor=document.createElement('a')

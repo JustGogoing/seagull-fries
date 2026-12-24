@@ -2,7 +2,7 @@ const coasts=['晴湾浴场','冲浪海滩','烧烤集市','木桥码头','落�
 function prepareCoast(){
  const options=['外卖冲刺','冰淇淋派对','西瓜大战']
  const draw=()=>options.splice(floor(random()*options.length),1)[0]
- run.events=[{time:18,name:draw()},{time:42,name:'小狗冲摊'},{time:61,name:draw()},{time:84,name:'最后的黄金大份'}]
+ run.events=[{time:12,name:draw()},{time:26,name:'小狗冲摊'},{time:40,name:draw()},{time:roundSeconds-6,name:'最后的黄金大份'}]
  Object.assign(run,{outfit,fish:0,golden:0,lures:0,chaos:0,triple:0,zone:0,challenge:floor(random()*missions.length),missionDone:false})
 }
 function attackReach(attack){return attack.net?1.54:1.06}
@@ -31,8 +31,8 @@ function ricochet(attack){
  return true
 }
 function raceForFries(delta){
- if(run.time<60)return
- if(!run.rival&&run.time>=(run.nextRace||60)&&run.time<88){
+ if(run.time<roundSeconds-30)return
+ if(!run.rival&&run.time>=(run.nextRace||0)&&run.time<roundSeconds-2){
  const side=run.nextRace?-run.raceSide:1
  const target=run.items.find(item=>item.kind==='fries'&&item.distance>=16&&item.distance<=26&&!item.guarded)
    ||addItem(21,clamp(run.left+side*.95,-2.6,2.6),'fries')
@@ -65,7 +65,7 @@ function raceForFries(delta){
  }
 }
 function advanceCoast(delta){
- const area=run.time<17?0:run.time<36?1:run.time<55?2:run.time<75?3:4
+ const area=run.time<10?0:run.time<22?1:run.time<34?2:run.time<doubleStart?3:4
  if(area!==run.zone){run.zone=area;announce(coasts[area])}
  if(run.cart){
  run.cart.time-=delta
@@ -78,7 +78,7 @@ function advanceCoast(delta){
  if(event.active||run.time<event.time)continue
  event.active=true
  announce(event.name)
- const offset=event.time===84?26:32
+ const offset=event.time===roundSeconds-6?26:32
  if(event.name==='小狗冲摊'){
  addItem(offset,0,null,0,'side').dog=true
  }else if(event.name==='外卖冲刺'){
@@ -207,5 +207,5 @@ function routeUI(){
  label(sea?'海面 · 降星':'摊位 · 高分',184,594,29,white,ink,7)
  }
  if(run.triple)label('连发 ×'+run.triple,1314,206,26,gold,ink,7)
- if(run.time>85&&run.messageTime<=0&&!run.hitNotice)label(Math.ceil(90-run.time)+' 秒冲刺',800,205,43,gold,ink,9)
+ if(run.time>=roundSeconds-5&&run.messageTime<=0&&!run.hitNotice)label(secondsLeft()+' 秒冲刺',800,205,43,gold,ink,9)
 }
