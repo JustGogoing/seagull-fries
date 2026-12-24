@@ -6,9 +6,7 @@ function harbor(){
  const gl=surface.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
  if(!gl)return null
  const renderer=new THREE.WebGLRenderer({canvas:surface,context:gl,alpha:false,antialias:true})
- surface.id='ocean'
- screenCanvas.before(surface)
- surface.addEventListener('webglcontextlost',event=>{event.preventDefault();surface.hidden=true})
+ surface.addEventListener('webglcontextlost',event=>event.preventDefault())
  const scene=new THREE.Scene()
  const camera=new THREE.PerspectiveCamera(54,16/9,.08,230)
  const vector=new THREE.Vector3()
@@ -512,7 +510,8 @@ function harbor(){
  }
  softShadow.instanceMatrix.needsUpdate=true
  renderer.render(scene,camera)
+ ctx.drawImage(surface,0,0,viewWidth,viewHeight)
  return true
  }
- return {frame:frame3,project,surface}
+ return {frame:frame3,project}
 }

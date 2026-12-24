@@ -133,8 +133,12 @@ function markers3(){
  }
 }
 function flightView(){
- if(world3D&&world3D.frame()){
- world3D.surface.hidden=false
+ let rendered=false
+ if(world3D){
+ try{rendered=world3D.frame()}
+ catch(error){console.error(error);world3D=null}
+ }
+ if(rendered){
  markers3()
  if(!chase){
  const center=viewWidth/2,base=viewHeight-(portrait?135:0)
@@ -157,7 +161,6 @@ function drawView(now){
  ctx.clearRect(0,0,viewWidth,viewHeight)
  const lobby=mode==='home'||mode==='help'||mode==='book'&&returnTo==='home'
  if(lobby){
- if(world3D)world3D.surface.hidden=true
  if(portrait)uprightHome(now)
  else home(now)
  }else flightView()

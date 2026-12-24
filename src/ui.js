@@ -1,4 +1,4 @@
-let touch=matchMedia('(pointer: coarse)').matches
+let touch=navigator.maxTouchPoints>0||matchMedia('(any-pointer: coarse)').matches||matchMedia('(pointer: coarse)').matches
 const canBuzz=typeof navigator.vibrate==='function'
 let vibrationOn=true,nextBuzz=0
 try{vibrationOn=localStorage.gullHaptics!=='off'}catch{}
