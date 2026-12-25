@@ -85,9 +85,9 @@ function indicators(){
  })
  }
  const flight=run.swoop
- if(flight&&!flight.exit&&flight.elapsed>.16){
- const perfect=flight.elapsed-flight.lastHit<=.34
- const remaining=clamp(1-flight.elapsed/1.85,0,1)
+ if(flight&&!flight.exit&&(flight.count||flight.elapsed>.16)){
+ const perfect=liftReady(flight)
+ const remaining=liftRemaining(flight)
  const color=perfect?'#53ffbc':remaining>.23?gold:red
  group(800,817,1,0,()=>{
  box(-130,-14,260,27,ink,12,white,3)

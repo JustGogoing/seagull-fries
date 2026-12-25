@@ -120,7 +120,7 @@ function walker(item,left,top,size,held){
  box(-25,-98,50,47,hat==='guard'?ink:'#ea8839',14,ink,4)
  box(-17,-78,34,18,gold,5,ink,3)
  }
- if(held)snack(item.kind,65,-95,.59,-.15)
+ if(held&&item.kind)snack(item.kind,65-14*coverFood(item),-95-12*coverFood(item),.59,-.15)
  },size)
 }
 function chaseBird(drop){

@@ -32,8 +32,8 @@ function audioSwitch(){
 }
 function help(){mode='help';sound([440,660])}
 function pause(){
- if(mode==='run'){endDive();mode='pause';drag=null;keys.clear()}
- else if(mode==='pause')mode='run'
+ if(mode==='run'){cancelDive();mode='pause';drag=null;keys.clear()}
+ else if(mode==='pause'){lastFrame=null;mode='run'}
 }
 function goHome(){mode='home';keys.clear();drag=null}
 let learned=false
@@ -46,7 +46,7 @@ function finishLesson(){
 }
 function start(practice=!learned){
  if(!world3D){try{world3D=harbor()}catch(issue){console.error(issue)}}
- run={time:0,distance:0,score:0,combo:0,comboTime:0,food:2,stolen:0,hits:0,items:[],left:0,tilt:0,dive:0,shots:[],notice:'',messageTime:0,loot:0,next:73,stage:0,flash:0,sparks:[],newBest:false,aimX:0,aimY:0,hurt:0,attack:null,swoop:null,spawn:0,
+ run={time:0,distance:0,score:0,combo:0,comboTime:0,food:2,stolen:0,hits:0,items:[],left:0,tilt:0,dive:0,shots:[],notice:'',messageTime:0,pickups:[],next:73,stage:0,flash:0,sparks:[],newBest:false,aimX:0,aimY:0,hurt:0,attack:null,swoop:null,spawn:0,
  perfect:0,dodges:0,chain:0,multi:0,damage:0,empty:0,recover:0,cooldown:0,miss:null,boost:0,power:'fries',bursts:[],events:[],earned:[],toast:0,hold:false,sky:random()*tau,heat:0,patrol:0}
  divePointer=null
  mode='run';drag=null;keys.clear()
@@ -74,30 +74,61 @@ function spawnWave(){
  run.next+=gap+random()*3
  if(run.time>=roundSeconds-9||run.events.some(event=>!event.active&&event.time-run.time>0&&abs(distance-(event.time-run.time)*10-32)<13))return
  if(index%9===2){
- const lane=index%2===0?-1.75:1.65
+ const lane=index%2===0?-2.65:2.55
  for(let count=0;count<3;count++)addItem(distance+count*4.5,lane+count*.16,'fries')
  run.next+=6
  return
  }
- if(index%8===5){
- addItem(distance,-4.45,'fish')
- addItem(distance+1,2.95,'burger',2,'front',-1)
+ if(index%8===5||index%12===4){
+ const fish=addItem(distance,-4.15,'fish')
+ fish.alternative=addItem(distance+1,2.34,'burger',2,'front',1)
  return
  }
  const look=[9,6,3,1,2,3,5,6,7,8,4,0][index%12]
  const direction=random()<.5?-1:1
  const facing=look===1||look===3?'side':look===0?'back':'front'
  const kind=[null,null,'cream','tea','burger','fries',null,'melon','burger','gold',null,'fries'][index%12]
- const left=facing==='side'?-direction*3.35:look===8?2.9:random()*4.4-2.2
+ const left=facing==='side'?-direction*3.35:look===8?2.42:random()*4.4-2.2
  const guest=addItem(distance,left,kind,look,facing,direction)
- if(look===8||look===5)guest.direction=left>0?-1:1
+ if(look===8)guest.direction=1
  if(index%10===3)addItem(distance+5,-2.1,'melon',0,'back',1)
+}
+function startle(item){
+ item.angry=true
+ item.reaction=.95
+ item.flee=item.left<run.left?-1:1
+}
+function bumpGuests(){
+ for(const runner of run.items){
+ if(!runner.reaction||runner.reaction>.74||runner.bumped||runner.freeze>0)continue
+ const other=run.items.find(item=>item.look>=0&&!item.angry&&!item.dog&&!item.guarded&&item.distance>1&&hypot(item.distance-runner.distance,item.left-runner.left)<1.32)
+ if(!other)continue
+ runner.bumped=true
+ runner.flee*=-1
+ other.nudge=other.left>runner.left?1:-1
+ other.stumble=.42
+ run.bursts.push({item:other,color:gold,life:.4})
+ }
 }
 function walk(item,delta){
  if(item.freeze>0){item.freeze-=delta;return}
  item.phase+=delta*(item.angry?13:7)
- if(item.angry)return
+ if(item.angry){
+ if(!item.reaction)return
+ item.reaction=max(0,item.reaction-delta)
+ if(item.reaction<.74){
+ const chasing=guests[item.look].counter
+ item.distance+=delta*(chasing?-2.1:1.8)
+ item.left=clamp(item.left+delta*(chasing?clamp(run.left-item.left,-1,1)*1.7:item.flee*1.3),-3.75,3.85)
+ }
+ return
+ }
  if(item.dog){item.left=sin(item.phase*.22)*1.05;return}
+ if(item.stumble>0){
+ item.stumble=max(0,item.stumble-delta)
+ item.left=clamp(item.left+item.nudge*delta*1.5,-3.6,3.6)
+ return
+ }
  if(item.look===4)item.facing=sin(item.phase*.32)>0?'front':'back'
  if(item.look===7)item.left=2.32*sin(item.phase*.32)
  if(item.look===6)item.guarded=item.distance>4.5
@@ -119,8 +150,16 @@ function gain(points,caption){
  run.flash=.32
  for(let index=0;index<20;index++)run.sparks.push({angle:random()*tau,speed:260+random()*500,life:.55})
 }
+function coverFood(item){
+ return item.look>=0&&item.kind&&!item.dog&&!item.guarded?clamp((12-item.distance)/4,0,1):0
+}
 function foodLane(item){
- return item.left+(item.look<0||item.dog?0:item.direction*.9*guests[item.look].scale)
+ return item.left+(item.look<0||item.dog?0:item.direction*(.9-.24*coverFood(item))*guests[item.look].scale)
+}
+function mealValue(item){
+ const lane=foodLane(item)
+ const extra=item.kind!=='fish'&&lane>=2.35&&run.left>=1.8?25:0
+ return snacks[item.kind].score+(item.source?30:0)+extra
 }
 const throwRange=15,throwInterval=.3,impactWidth=1.55,impactDepth=2.15
 function flightSpeed(){return run.lesson?0:(run.time>=doubleStart?11.5:9.5)+run.dive*1.8}
@@ -128,6 +167,7 @@ function planThrow(){
  let target=null,priority=Infinity
  for(const item of run.items){
  if(item.look<0||item.angry||item.distance<1||item.distance>19.5)continue
+ if(run.shots.some(shot=>shot.target===item))continue
  const lateral=abs(item.left-run.left)
  if(lateral>1.75)continue
  const cost=item.distance+lateral*2
@@ -166,23 +206,37 @@ function dive(){
  run.hold=true
  if(touch)run.pulse={action:dive,start:performance.now()}
  haptic('dive')
- run.swoop={elapsed:0,count:0,release:-1,exit:0,lastHit:-10,target:grabTarget()}
+ run.swoop={elapsed:0,count:0,perfect:false,exit:0,lastHit:-10,target:grabTarget()}
  run.aimX=0;run.aimY=38
+}
+const liftWindow=.34,diveLimit=1.85
+function liftReady(flight){
+ return !!flight&&run.hold&&!flight.exit&&flight.elapsed<diveLimit&&flight.elapsed-flight.lastHit<=liftWindow
+}
+function liftRemaining(flight){
+ const remaining=diveLimit-flight.elapsed
+ return liftReady(flight)?clamp(min(remaining,liftWindow+flight.lastHit-flight.elapsed)/liftWindow,0,1):clamp(remaining/diveLimit,0,1)
+}
+function cancelDive(){
+ divePointer=null
+ run.hold=false
+ run.swoop=null
+ run.dive=0
 }
 function endDive(){
  divePointer=null
  if(!run||!run.hold)return
+ if(run.swoop)run.swoop.perfect=liftReady(run.swoop)
  run.hold=false
- if(run.swoop)run.swoop.release=run.swoop.elapsed
 }
 function fire(){
  if(run.cooldown)return
  if(!run.food&&!run.triple){tell('先抢食物',.48);return}
  if(!canThrow())return
- const {left,distance,duration}=planThrow()
+ const {left,distance,duration,target}=planThrow()
  if(run.triple)run.triple--
  else run.food--
- run.shots.push({left,distance,origin:run.left,duration,time:duration,kind:run.power})
+ run.shots.push({left,distance,target,origin:run.left,duration,time:duration,kind:run.power})
  if(touch)run.pulse={action:fire,start:performance.now()}
  haptic('fire')
  run.cooldown=throwInterval;run.power='fries'
@@ -200,7 +254,7 @@ function splash(target,kind){
  if(victim.dog){scatterCart(victim);continue}
  if(victim.kind){
  const spilled=addItem(max(10,victim.distance+3),victim.left,victim.kind)
- spilled.bonus=true;spilled.toss=.42;victim.kind=null
+ spilled.source='throw';spilled.toss=.42;victim.kind=null
  }
  if(kind==='cream')victim.freeze=1.9
  provoke(victim)
@@ -222,7 +276,7 @@ function splash(target,kind){
  run.messageTime=0
 }
 function provoke(item){
- item.angry=true
+ startle(item)
  if(item.look===7)dropTrail(11,item.left,2)
  if(item.look===4)run.heat=max(0,run.heat-.6)
  if(guests[item.look].counter&&!run.attack&&!item.freeze){
@@ -235,15 +289,16 @@ function take(item){
  const flight=run.swoop
  flight.count++;flight.lastHit=flight.elapsed
  run.chain=max(run.chain,flight.count)
- run.lastSnack=item.kind;run.loot=.52;run.stolen++
+ run.pickups.push({kind:item.kind,distance:item.distance,left:foodLane(item),height:snackHeight(item),count:flight.count,age:0})
+ run.stolen++
  haptic('grab')
  run.food=min(5,run.food+meal.fill)
  if(item.kind==='fish'){run.heat=max(0,run.heat-2);run.fish++}
  else if(item.kind!=='fries')run.power=item.kind
  if(item.kind==='gold')run.golden++
- if(item.bonus)run.lures++
+ if(item.source==='throw')run.lures++
  const bonus=flight.count>1?min(80,flight.count*15):0
- gain(meal.score+(item.bonus?30:0)+bonus,flight.count>1?flight.count+' 连抢':item.bonus?'调虎离山':meal.name)
+ gain(mealValue(item)+bonus,flight.count>1?flight.count+' 连抢':item.source?'调虎离山':meal.name)
  item.kind=null
  if(item.look>=0)provoke(item)
  else item.distance=-10
@@ -258,7 +313,6 @@ function resolveDive(delta){
  if(flight.exit<=0){run.swoop=null;run.dive=0}
  return
  }
- const tap=flight.release>=0&&flight.release<.18
  const target=grabTarget()
  flight.target=target
  run.dive=min(1,flight.elapsed/.24)
@@ -267,12 +321,12 @@ function resolveDive(delta){
  run.aimX=clamp(point.x-800-run.tilt*60,-170,170)
  run.aimY=clamp(point.y-653,-146,46)
  }else{run.aimX*=.86;run.aimY*=.86}
- if(target&&flight.elapsed>=.14&&target.distance<=6.9&&flight.elapsed-flight.lastHit>.14){
+ if(target&&(!flight.count||run.hold)&&flight.elapsed>=.14&&target.distance<=6.9&&flight.elapsed-flight.lastHit>.14){
  take(target)
  }
- const exhausted=flight.elapsed>=1.85
- if(exhausted||(!run.hold&&(tap?(flight.count||flight.elapsed>.53):flight.elapsed>=.2))){
- if(!tap&&!exhausted&&flight.elapsed-flight.lastHit<=.34){
+ const exhausted=flight.elapsed>=diveLimit
+ if(exhausted||(!run.hold&&(flight.count||flight.elapsed>=.53))){
+ if(flight.perfect){
  run.perfect++
  haptic('perfect')
  const reward=80*(run.time>=doubleStart||run.boost>0?2:1)
@@ -335,7 +389,8 @@ function update(delta){
  if(run.lesson)axis=run.lesson.step===1?run.lesson.turn||axis:0
  run.left=clamp(run.left+axis*delta*5.65,-5.65,3.75)
  run.tilt+=(axis-run.tilt)*(1-Math.exp(-delta*6))
- run.hurt=max(0,run.hurt-delta);run.loot=max(0,run.loot-delta);run.flash=max(0,run.flash-delta)
+ run.hurt=max(0,run.hurt-delta);run.flash=max(0,run.flash-delta)
+ if(run.pickups.length)run.pickups=run.pickups.filter(pickup=>(pickup.age+=delta)<.39)
  run.recover=max(0,run.recover-delta)
  run.cooldown=run.cooldown<=delta+1e-9?0:run.cooldown-delta
  run.toast=max(0,run.toast-delta);run.boost=max(0,run.boost-delta)
@@ -355,6 +410,7 @@ function update(delta){
  item.distance-=delta*speed
  if(item.look>=0)walk(item,delta)
  }
+ bumpGuests()
  if(run.miss){
  run.miss.time-=delta
  run.miss.distance-=delta*speed
@@ -369,8 +425,13 @@ function update(delta){
  if(shot.time>0){index++;continue}
  run.shots.splice(index,1)
  const target=findTarget(shot.distance,shot.left)
- if(target)splash(target,shot.kind)
- else run.miss={left:shot.left,distance:shot.distance,time:.7}
+ if(target){
+ run.miss=null
+ splash(target,shot.kind)
+ }else{
+ run.hitNotice=null
+ run.miss={left:shot.left,distance:shot.distance,time:.7}
+ }
  }
  for(const item of run.items)if(item.toss)item.toss=max(0,item.toss-delta)
  resolveDive(delta);resolveAttack(delta)
@@ -494,15 +555,15 @@ function backdrop(){
  const caption=snacks[grab.kind]
  group(spot.x+sign*(radius+131),min(551,spot.y),1,-.045,()=>{
  box(-103,-41,206,82,ink,21,white,4)
- label(caption.name+' +'+(caption.score+(grab.bonus?30:0)),0,-17,26,gold)
- label(touch?'按住抢食':'按住空格',0,16,28,white)
+ label(caption.name+' +'+mealValue(grab),0,-17,26,gold)
+ label(touch?'按住抢食':'按住 Shift',0,16,28,white)
  })
  }
  }
  if(target&&(!grab||target===grab)){
  const spot=place(target.distance,target.left)
  const high=spot.y-(target.dog?196:362)*spot.size*guests[target.look].scale
- label(run.aim.blocked?'雨伞防护':target.dog?(touch?'对小狗投翔':'E 对小狗投翔'):touch?'投翔':'E 投翔',spot.x,high-31,30,white,ink,9)
+ label(run.aim.blocked?'雨伞防护':target.dog?(touch?'对小狗投翔':'空格 对小狗投翔'):touch?'投翔':'空格投翔',spot.x,high-31,30,white,ink,9)
  path('M'+(spot.x-12)+' '+(high-10)+'l12 12l12 -12',null,ink,7)
  }
  drawThrow((distance,left,height)=>{
@@ -513,9 +574,10 @@ function backdrop(){
 function drawThrow(project){
  const {miss}=run
  if(miss){
- const point=project(max(3,miss.distance),miss.left,1.65)
+ const point=project(max(3,miss.distance),miss.left,.16)
  const limit=portrait&&world3D?900:1600
- group(clamp(point.x,105,limit-105),min(point.y,viewHeight*.68)-95*(.7-miss.time),1,-.12,()=>{
+ const offset=point.x<limit/2?-125:125
+ group(clamp(point.x+offset,85,limit-85),min(point.y,viewHeight*.68)-65*(.7-miss.time),1,-.12,()=>{
  ctx.globalAlpha=min(1,miss.time*5)
  label('MISS!',0,0,portrait?37:32,white,ink,8)
  })
@@ -554,11 +616,8 @@ function beach(noHUD=false){
  oval(783,865,6,13,'#c16c22',null,0,.21)
  oval(817,865,6,13,'#c16c22',null,0,-.21)
  }
- if(run.loot>0){
- const progress=1-run.loot/.52
- snack(run.lastSnack,800+(1-progress)*run.aimX,585+run.aimY*(1-progress)-300*progress,.86-.53*progress,progress*.65)
- }
- if(drop>.04)for(let index=0;index<16;index++){
+ pickupFeedback(false)
+ if(!gentleMotion.matches&&drop>.04)for(let index=0;index<16;index++){
  const angle=index*2.4
  const length=1-(index*.09+run.time*2.6)%1*.35
  group(800,440,1,angle,()=>path('M'+(830*length)+' 0l'+(-200*drop)+' 3L850 8','#fffff6bc'),.6)

@@ -371,8 +371,9 @@ function harbor(){
  ball(white,side*.174,.08,stride+.061,.165,.045,.209)
  const carrying=!upset&&(item.kind&&side===holding||side===1&&[4,6,9].includes(item.look)||item.kind&&!holding&&side===1)
  if(carrying){
- ball(skin,side*.53,1.135,.09,.28,.124,.13,.1,-side*.55)
- ball(skin,side*.698,1.176,.218,.146)
+ const guard=coverFood(item)
+ ball(skin,side*(.53-.064*guard),1.135+.11*guard,.09,.28,.124,.13,.1,-side*.55,side*guard*.37)
+ ball(skin,side*(.698-.18*guard),1.176+.19*guard,.218,.146)
  }else{
  ball(skin,side*(upset?.638:.412),upset?1.56:1.011,-stride,.125,.315,.125,0,0,side*(upset?-.73:.38))
  ball(skin,side*(upset?.796:.505),upset?1.764:.785,-stride,.131)
@@ -485,9 +486,12 @@ function harbor(){
  const left=item.left+bend(distance)
  if(item.look>=0){
  const size=guests[item.look].scale
- const yaw=item.angry?0:item.facing==='back'?PI:item.facing==='side'?item.direction*1.16:0
+ const surprise=item.reaction?sin(PI*clamp((.95-item.reaction)/.29,0,1)):0
+ const flee=item.angry&&item.flee&&!guests[item.look].counter?item.flee*clamp((.78-item.reaction)*6,0,1):0
+ const wobble=item.stumble>0?sin(item.stumble*15)*.24:0
+ const yaw=item.angry?flee*2.14:item.facing==='back'?PI:item.facing==='side'?item.direction*1.16:0
  shade(left,-distance,.71,.54)
- nest(left,abs(sin(item.phase))*.042,-distance,size,yaw,()=>item.dog?dog3(item):visitor(item))
+ nest(left,abs(sin(item.phase))*(item.angry?.106:.042)+surprise*.32,-distance,size,yaw,()=>item.dog?dog3(item):visitor(item),surprise*-.24+flee*.09,surprise*.17+wobble)
  }
  if(item.kind){
  const lane=foodLane(item)+bend(distance)

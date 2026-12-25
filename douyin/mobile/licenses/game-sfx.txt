@@ -1,0 +1,21 @@
+Game Sound Effects
+https://github.com/ChrisWu132/game-sfx/tree/03c54dd33d5b82aba05c26831adcaed32211e1b2
+Audio assets licensed CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Source files (OpenGameArt and Kenney) in public/sounds/
+opengameart/whoosh-2.mp3
+opengameart/whoosh-5.mp3
+opengameart/splash-4.mp3
+opengameart/dog-2.mp3
+opengameart/seagull-1.mp3 (edited as gull-grin.mp3)
+opengameart/seagull-3.mp3 (edited as gull-chuckle.mp3)
+opengameart/ocean_wave-1.mp3, ocean_wave-2.mp3, ocean_wave-3.mp3, ocean_wave-4.mp3
+(Jasinski, Alki Beach, surf layer in boardwalk.mp3)
+opengameart/pop-4.mp3
+opengameart/slap-1.mp3
+rpg-audio/handleCoins2.mp3
+sci-fi-sounds/explosionCrunch_000.mp3
+interface-sounds/pluck_002.mp3
+impact-sounds/impactWood_heavy_002.mp3
+interface-sounds/drop_003.mp3

@@ -25,7 +25,11 @@ function toggleBuzz(){
  cancelBuzz()
  if(vibrationOn)haptic('grab')
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelBuzz()})
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)return
+ cancelBuzz()
+ if(mode==='run')pause()
+})
 function touchRipple(action,left,top,radius){
  if(!run.pulse||run.pulse.action!==action)return
  const progress=(performance.now()-run.pulse.start)/260
@@ -106,16 +110,16 @@ function lessonHud(){
  const center=viewWidth/2
  const top=portrait?clamp(viewHeight*.16,166,310):113
  const complete=step===4
- const releasing=step===2&&run.stolen>0
+ const releasing=step===2&&liftReady(run.swoop)
  let title,tip
  if(step===1){
  title=mobile?'左右滑动，试着转向':'按 A 或 D，试着转向'
  tip='对准前方的食物，抢得越多分越高'
  }else if(step===2){
- title=releasing?(run.hold?'抢到了，松手拉升！':'薯条到手！'):mobile?'按住「抢食」':'按住空格键抢食'
- tip=releasing?'抢食也能补充投翔次数':'看到黄框就按住，绿条亮起时松手'
+ title=releasing?'抢到了，松手拉升！':run.stolen?(run.hold?'松手继续练习':'薯条到手！'):mobile?'按住「抢食」':'按住 Shift 抢食'
+ tip=run.stolen?'抢食也能补充投翔次数':'看到黄框就按住，绿条亮起时松手'
  }else if(step===3){
- title=mobile?'瞄准绿圈，点「投翔」':'瞄准绿圈，按 E 投翔'
+ title=mobile?'瞄准绿圈，点「投翔」':'瞄准绿圈，按空格投翔'
  tip='命中能让游客掉食物，红圈会被伞挡住'
  }else{
  title='命中！准备起飞'
@@ -153,14 +157,14 @@ function lessonHud(){
  const arrowTop=controlY-156+pulse*6
  group(controlX,arrowTop,.85,0,()=>path('M-15 -27H15V-4H35L0 32L-35 -4H-15Z',gold,ink,6))
  }else{
- const key=step===1?'A   /   D':step===2?'空格':'E'
+ const key=step===1?'A   /   D':step===2?'Shift':'空格'
  box(685,731,230,92,ink,26,white,5)
  label(key,800,774,51,gold)
  }
  if(releasing&&run.hold){
  const barY=portrait?viewHeight-303:681
  box(center-152,barY,304,25,ink,12)
- box(center-147,barY+5,294*max(0,1-run.swoop.elapsed/1.85),15,'#64faca',8)
+ box(center-147,barY+5,294*liftRemaining(run.swoop),15,'#64faca',8)
  }
 }
 function hud(){
@@ -226,7 +230,7 @@ function panel(){
  label(title,0,0,86,gold,ink,17)
  })
  if(mode==='help'){
- const rows=touch?[['滑动','左右飞行'],['抢食','长按连抢，绿条时松手'],['投翔','绿圈可打，红圈有伞']]:[['A / D','左右飞行'],['空格','长按连抢，绿条时松手'],['E','绿圈投翔，红圈有伞']]
+ const rows=touch?[['滑动','左右飞行'],['抢食','长按连抢，绿条时松手'],['投翔','绿圈可打，红圈有伞']]:[['A / D','左右飞行'],['Shift','长按连抢，绿条时松手'],['空格','绿圈投翔，红圈有伞']]
  rows.forEach(([key,action],index)=>{
  box(502,262+index*76,144,60,ink,15)
  label(key,574,289+index*76,31,white)
@@ -275,8 +279,12 @@ screenCanvas.addEventListener('pointerdown',event=>{
  const over=underPointer()
  if(over){
  if(event.pointerType==='touch'&&over.action!==toggleBuzz&&over.action!==dive&&over.action!==fire)haptic('tap')
- if(over.action===dive){divePointer=event.pointerId;screenCanvas.setPointerCapture(event.pointerId)}
- over.action();return
+ if(over.action===dive){
+ if(run.hold)return
+ dive()
+ if(run.hold){divePointer=event.pointerId;screenCanvas.setPointerCapture(event.pointerId)}
+ }else over.action()
+ return
  }
  if(mode==='run'){
  drag={id:event.pointerId,origin:pointerX,initial:run.left,goal:run.left}
@@ -291,7 +299,10 @@ screenCanvas.addEventListener('pointermove',event=>{
  }
 })
 for(const name of ['pointerup','pointercancel','lostpointercapture'])screenCanvas.addEventListener(name,event=>{
- if(divePointer===event.pointerId)endDive()
+ if(divePointer===event.pointerId){
+ if(name==='pointerup')endDive()
+ else cancelDive()
+ }
  if(drag&&drag.id===event.pointerId)drag=null
  if(event.pointerType==='touch')pointerX=-1
 })
@@ -316,13 +327,17 @@ window.addEventListener('keydown',event=>{
  if(code==='KeyA'||code==='ArrowLeft')run.lesson.turn=-1
  if(code==='KeyD'||code==='ArrowRight')run.lesson.turn=1
  }
- if(code==='Space')dive()
- if(['KeyE','ShiftRight','ShiftLeft'].includes(code))fire()
+ if((code==='ShiftLeft'||code==='ShiftRight')&&!run.hold)dive()
+ if(code==='Space')fire()
  }else if(code==='Enter'||(code==='Space'&&mode!=='end')){
  if(mode==='book'){albumPage=(albumPage+1)%3;return}
  if(mode==='pause')pause()
  else start()
  }
 })
-window.addEventListener('keyup',event=>{keys.delete(event.code);if(event.code==='Space'&&mode==='run')endDive()})
+window.addEventListener('keyup',event=>{
+ const released=keys.delete(event.code)
+ if(!released||!(event.code==='ShiftLeft'||event.code==='ShiftRight'))return
+ if(!keys.has('ShiftLeft')&&!keys.has('ShiftRight')&&mode==='run'&&divePointer===null)endDive()
+})
 window.addEventListener('blur',()=>{cancelBuzz();keys.clear();if(mode==='run')pause()})

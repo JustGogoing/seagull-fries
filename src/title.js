@@ -103,10 +103,12 @@ function underPointer(){
 }
 let lastFrame=0
 function frame(timestamp){
- const delta=min(.08,(timestamp-lastFrame)/1000);lastFrame=timestamp
+ const delta=lastFrame===null?0:clamp((timestamp-lastFrame)/1000,0,roundSeconds)
+ lastFrame=timestamp
  if(mode==='run'){
  const steps=Math.ceil(delta*60)
- for(let index=0;index<steps&&mode==='run';index++)update(delta/steps)
+ const current=run
+ for(let index=0;index<steps&&mode==='run'&&run===current;index++)update(delta/steps)
  }
  render(timestamp*.001);requestAnimationFrame(frame)
 }

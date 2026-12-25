@@ -23,8 +23,8 @@ function ricochet(attack){
  if(attack.patrol)return false
  const victim=run.items.find(item=>item.look>=0&&!item.angry&&!item.guarded&&item.kind&&item.distance>4&&item.distance<23&&abs(item.left-attack.left)<1.95)
  if(!victim)return false
- victim.angry=true;run.chaos++
- addItem(max(10,victim.distance+2),victim.left,victim.kind).bonus=true
+ startle(victim);run.chaos++
+ addItem(max(10,victim.distance+2),victim.left,victim.kind).source='ricochet'
  victim.kind=null
  run.bursts.push({item:victim,color:gold,life:.5})
  gain(95,'借刀抢食')
@@ -35,7 +35,7 @@ function raceForFries(delta){
  if(!run.rival&&run.time>=(run.nextRace||0)&&run.time<roundSeconds-2){
  const side=run.nextRace?-run.raceSide:1
  const target=run.items.find(item=>item.kind==='fries'&&item.distance>=16&&item.distance<=26&&!item.guarded)
-   ||addItem(21,clamp(run.left+side*.95,-2.6,2.6),'fries')
+   ||addItem(21,side*2.45,'fries')
  run.raceSide=side
  run.rival={target,side,start:target.distance}
  run.nextRace=run.time+6.5
@@ -59,7 +59,7 @@ function raceForFries(delta){
  rival.distance=target.distance-.7-2*(1-progress)
  if(progress>=1){
  target.kind=null
- if(target.look>=0)target.angry=true
+ if(target.look>=0)startle(target)
  rival.exit=1;rival.carrying=true
  tell('薯条被抢走了',.7)
  }

@@ -12,13 +12,13 @@ function fitScreen(){
  screenCanvas.width=viewWidth;screenCanvas.height=viewHeight
  ctx.lineJoin=ctx.lineCap='round'
  }
- if(mode==='run'){drag=null;endDive()}
+ if(mode==='run'){drag=null;cancelDive()}
  hotspots=[]
 }
 fitScreen()
 window.addEventListener('resize',fitScreen)
 function snackHeight(item){
- return item.look>=0?1.25*guests[item.look].scale:1.02+.112*sin(run.time*4+item.phase)+.8*sin((item.toss||0)*PI/.44)
+ return item.look>=0?(1.25+.19*coverFood(item))*guests[item.look].scale:1.02+.112*sin(run.time*4+item.phase)+.8*sin((item.toss||0)*PI/.44)
 }
 function menuLayer(){
  const scale=portrait?(mode==='book'?.77:min(.875,viewHeight/910)):1
@@ -75,10 +75,10 @@ function mobileHud(){
  else if(run.toast>0||run.time<4)label(run.toast>0?run.headline:missions[run.challenge].text,450,viewHeight*.243,37,white,ink,10)
  if(run.attack)group(-350,viewHeight*.33-260,1,0,warning)
  if(run.swoop&&!run.swoop.exit){
- const color=run.swoop.elapsed-run.swoop.lastHit<=.34?'#59fdb0':gold
- label(color===gold?'低空滑翔':'松手！',450,playY-129,32,color,ink,8)
- box(285,playY-103,330,22,ink,12)
- box(290,playY-98,320*max(0,1-run.swoop.elapsed/1.85),12,color,6)
+ const color=liftReady(run.swoop)?'#59fdb0':gold
+ label(color===gold?'低空滑翔':'松手！',450,playY-179,32,color,ink,8)
+ box(285,playY-153,330,22,ink,12)
+ box(290,playY-148,320*liftRemaining(run.swoop),12,color,6)
  }
  portraitControls(playY)
 }
@@ -96,11 +96,54 @@ function portraitControls(playY){
  actionLabel(action,caption,left,playY,102)
  }
 }
+function pickupFeedback(spatial){
+ const width=spatial?viewWidth:1600,height=spatial?viewHeight:900
+ const head=spatial&&chase?world3D.project(run.dive*2.54+.75,run.left,(portrait?3:2.34)-run.dive*(portrait?1.42:.93)):{x:width/2,y:height*(chase?.62:.85)}
+ for(const pickup of run.pickups){
+ const progress=clamp(pickup.age/.34,0,1)
+ const start=spatial?world3D.project(pickup.distance,pickup.left,pickup.height):place(pickup.distance,pickup.left)
+ if(!spatial)start.y-=pickup.height*130*start.size
+ const arc=gentleMotion.matches?0:sin(PI*progress)
+ const left=start.x+(head.x-start.x)*progress
+ const top=start.y+(head.y-start.y)*progress-arc*85
+ if(progress<1)snack(pickup.kind,left,top,(.72+arc*.22)*(1-progress**3),progress*.65)
+ if(pickup.count>1&&pickup===run.pickups.at(-1)){
+ label(pickup.count+' 连抢',head.x,head.y-142,45,gold,ink,10)
+ }
+ }
+ if(!spatial||gentleMotion.matches||run.dive<.08)return
+ group(width/2,height*.5,1,0,()=>{
+ for(let index=0;index<18;index++){
+ const angle=tau*index/18
+ const offset=.47-((run.time*1.9+index*.37)%1)*.09
+ group(width*offset*cos(angle),height*offset*sin(angle),run.dive,Math.atan2(height*sin(angle),width*cos(angle)),()=>{
+ path('M-38 0L72 -4L99 3Z','#ffffff99')
+ })
+ }
+ })
+}
 function markers3(){
  if(run.rival&&!run.rival.exit){
- const {distance,left,height}=run.rival
+ const {distance,left,height,target:friesTarget}=run.rival
  const point=world3D.project(distance,left,height+.95)
  label('抢食对手',point.x,point.y,29,'#90ffde',ink,7)
+ const prize=world3D.project(friesTarget.distance,foodLane(friesTarget),snackHeight(friesTarget))
+ const radius=clamp(prize.size*75,35,98)
+ oval(prize.x,prize.y,radius,radius,null,ink,10)
+ oval(prize.x,prize.y,radius,radius,null,'#64ffda',6)
+ }
+ if(!run.lesson&&!run.attack){
+ const fish=run.items.find(item=>item.kind==='fish'&&item.distance>13&&item.distance<31&&item.alternative?.kind==='burger')
+ if(fish){
+ for(const side of [-1,1]){
+ const point=world3D.project(fish.distance,side<0?fish.left:foodLane(fish.alternative),3.7)
+ const left=side<0?clamp(point.x,116,viewWidth/2-114):clamp(point.x,viewWidth/2+114,viewWidth-116)
+ group(left,point.y,1,0,()=>{
+ box(-104,-28,208,56,ink,24,white,4)
+ label(side<0?'小鱼 降星':'右路 +25',0,-1,29,side<0?'#70ffe1':gold)
+ })
+ }
+ }
  }
  const target=run.swoop?.target||(!run.recover&&grabTarget())
  const victim=run.aim?.target
@@ -108,12 +151,12 @@ function markers3(){
  if(item.distance<1.5||item.distance>23||item.look<0||item.dog)continue
  const point=world3D.project(item.distance,item.left,2.96*guests[item.look].scale)
  if(item.guarded)label(item===victim&&!run.aim.blocked?'即将收伞':'雨伞防护',point.x,point.y-32,30,white,ink,8)
- else if(item===victim&&!target)label(touch||portrait?'投翔':'E 投翔',point.x,point.y-24,34,white,ink,8)
+ else if(item===victim&&!target)label(touch||portrait?'投翔':'空格投翔',point.x,point.y-24,34,white,ink,8)
  else if(item.angry||guests[item.look].counter)label('!',point.x,point.y,42,red,white,8)
  }
  if(victim?.dog){
  const dog=world3D.project(victim.distance,victim.left,2.34)
- label(portrait||touch?'对小狗投翔':'E 对小狗投翔',dog.x,dog.y,34,white,ink,8)
+ label(portrait||touch?'对小狗投翔':'空格 对小狗投翔',dog.x,dog.y,34,white,ink,8)
  }
  if(target?.kind&&!run.swoop?.exit){
  const point=world3D.project(target.distance,foodLane(target),snackHeight(target))
@@ -131,8 +174,8 @@ function markers3(){
  group(left,clamp(point.y,viewHeight*.37,viewHeight*.66),1,-.04,()=>{
  box(-107,-44,214,88,ink,23,white,5)
  const meal=snacks[target.kind]
- label(meal.name+' +'+(meal.score+(target.bonus?30:0)),0,-19,28,gold)
- label(touch||portrait?'按住抢食':'按住空格',0,17,30,white)
+ label(meal.name+' +'+mealValue(target),0,-19,28,gold)
+ label(touch||portrait?'按住抢食':'按住 Shift',0,17,30,white)
  })
  }
  }
@@ -157,6 +200,7 @@ function flightView(){
  if(rendered){
  markers3()
  drawThrow(world3D.project)
+ pickupFeedback(true)
  if(!chase){
  const center=viewWidth/2,base=viewHeight-(portrait?135:0)
  path('M'+(center-55)+' '+(base+145)+'Q'+center+' '+(base-322)+' '+(center+55)+' '+(base+145)+'Z',gold,ink,6)
